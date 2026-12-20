@@ -90,6 +90,15 @@ sealed class Delivery(HttpClient http,Action<string>? reportIssue=null)
         if(!Valid(item.Bytes,item.Hash))throw new InvalidDataException("无效的文件摘要或大小。");
         if(File.Exists(dest)&&new FileInfo(dest).Length==item.Bytes&&Engine.Digest(dest)==item.Hash){report(item.Bytes,item.Bytes);return;}
         string tmp=dest+".part";
+        // 传输阶段只上报有效数据量，提交成品后才发出最终完成消息。
+        long highest=0;
+        void Progress(long bytes,long total)
+        {
+            bytes=Math.Clamp(bytes,0,total);
+            if(bytes<=highest)return;
+            highest=bytes;
+            report(bytes,total);
+        }
         bool ready=false;
         // 区间响应必须严格匹配请求。服务器不支持分段时改用完整文件或签名分片。
         if(item.Bytes>=4*1024*1024 && item.Urls.Length>0 && !File.Exists(tmp))
@@ -98,14 +107,16 @@ sealed class Delivery(HttpClient http,Action<string>? reportIssue=null)
             int count=(int)((item.Bytes+block-1)/block);
             ready=await ParallelFetch(count,i=>Math.Min(block,item.Bytes-i*block),
                 (i,path,notify,token)=>Range(item,i*block,Math.Min(item.Bytes,(i+1)*block)-1,path,notify,token),
-                item,dest,"range",report,ct);
+                item,dest,"range",Progress,ct);
         }
+        if(!ready&&highest>0){highest=0;report(0,item.Bytes);}
         if(!ready && item.Parts is {Length:>0} parts && parts.Length<=512 &&
            parts.All(p=>Valid(p.Bytes,p.Hash))&&parts.Sum(p=>p.Bytes)==item.Bytes)
             ready=await ParallelFetch(parts.Length,i=>parts[i].Bytes,
                 (i,path,notify,token)=>Transfer(parts[i].Urls,path,parts[i].Bytes,parts[i].Hash,notify,token),
-                item,dest,"piece",report,ct);
-        if(!ready)ready=await Transfer(item.Urls,tmp,item.Bytes,item.Hash,n=>report(n,item.Bytes),ct);
+                item,dest,"piece",Progress,ct);
+        if(!ready&&highest>0){highest=0;report(0,item.Bytes);}
+        if(!ready)ready=await Transfer(item.Urls,tmp,item.Bytes,item.Hash,n=>Progress(n,item.Bytes),ct);
         ct.ThrowIfCancellationRequested();
         if(!ready)throw new IOException("所有下载源均不可用或校验失败，已保留可续传的数据。");
         File.Move(tmp,dest,true);
@@ -123,6 +134,7 @@ sealed class Delivery(HttpClient http,Action<string>? reportIssue=null)
         string[] paths=Enumerable.Range(0,count).Select(i=>$"{dest}.{kind}.{i:D3}").ToArray();
         long[] sizes=paths.Select((p,i)=>File.Exists(p)?Math.Min(length(i),new FileInfo(p).Length):0L).ToArray();
         long done=sizes.Sum();
+        if(done>0)report(done,item.Bytes);
         using var stop=CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {

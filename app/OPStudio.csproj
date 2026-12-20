@@ -10,7 +10,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>OP工作台</Product>
     <ApplicationIcon>studio.ico</ApplicationIcon>
   </PropertyGroup>

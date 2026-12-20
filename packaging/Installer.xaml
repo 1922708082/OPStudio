@@ -1,0 +1,110 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="OP工作台 · 安装向导" Width="680" Height="490"
+ WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterScreen" Background="Transparent" AllowsTransparency="True"
+ FontFamily="Microsoft YaHei UI" FontSize="14" Foreground="#F2F6FF" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Height" Value="38"/><Setter Property="Padding" Value="18,0"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Foreground" Value="#F5F7FF"/><Setter Property="Background" Value="#16FFFFFF"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border Name="BG" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="#14FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="BG" Property="Opacity" Value="0.82"/><Setter TargetName="BG" Property="BorderBrush" Value="#80A4C7FE"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="BG" Property="Opacity" Value=".6"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="BG" Property="Opacity" Value=".45"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="#DCE5F8"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+    <StackPanel Orientation="Horizontal">
+     <Border Name="Box" Width="18" Height="18" CornerRadius="5" BorderThickness="1" BorderBrush="#62718B" Background="#181E2C">
+      <Path Name="Mark" Data="M3,8 L7,12 L14,4" Stroke="#0E1A28" StrokeThickness="2" Visibility="Hidden"/>
+     </Border>
+     <ContentPresenter VerticalAlignment="Center" Margin="9,0,0,0"/>
+    </StackPanel>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="#91DFFF"/><Setter TargetName="Box" Property="BorderBrush" Value="#91DFFF"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Border BorderThickness="1" BorderBrush="#475570" CornerRadius="22" Background="#101521" Margin="6">
+  <Border.Effect><DropShadowEffect ShadowDepth="1" BlurRadius="10" Opacity=".4"/></Border.Effect>
+  <Grid>
+   <Border CornerRadius="21">
+    <Border.Background>
+     <RadialGradientBrush Center=".86,.09" GradientOrigin=".86,.09" RadiusX=".65" RadiusY=".62">
+      <GradientStop Color="#234F87" Offset="0"/><GradientStop Color="#192D52" Offset=".44"/><GradientStop Color="#101521" Offset="1"/>
+     </RadialGradientBrush>
+    </Border.Background>
+   </Border>
+   <Canvas IsHitTestVisible="False" Opacity=".85">
+    <Path Stroke="#224FA7FF" StrokeThickness="24" Data="M314,169 C447,171 487,34 650,75"/>
+    <Path Stroke="#3762C9FF" StrokeThickness="1" Data="M269,168 C458,178 471,12 651,64"/>
+    <Path Stroke="#8698F7FF" StrokeThickness="1.5" Data="M340,168 C468,152 492,58 654,89"/>
+    <Path Stroke="#426CB8FF" StrokeThickness="1" Data="M384,168 C514,115 534,76 649,109"/>
+    <Ellipse Canvas.Left="492" Canvas.Top="98" Width="7" Height="7" Fill="#B5F4FF"><Ellipse.Effect><DropShadowEffect Color="#42DBFF" ShadowDepth="0" BlurRadius="13"/></Ellipse.Effect></Ellipse>
+    <Ellipse Canvas.Left="591" Canvas.Top="52" Width="4" Height="4" Fill="#C4E3FF"/>
+    <Ellipse Canvas.Left="447" Canvas.Top="89" Width="3" Height="3" Fill="#B0D8FF"/>
+   </Canvas>
+   <Grid Name="DragBar" Height="52" VerticalAlignment="Top" Background="Transparent">
+    <StackPanel Orientation="Horizontal" Margin="24,0">
+     <Image Name="Logo" Width="28" Height="28"/>
+     <TextBlock VerticalAlignment="Center" Margin="10,0" FontWeight="SemiBold">OP工作台</TextBlock>
+     <Border VerticalAlignment="Center" Background="#19283E" CornerRadius="6" Padding="8,3"><TextBlock Name="VersionLabel" FontSize="11" Foreground="#A3D7FF"/></Border>
+    </StackPanel>
+    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,14,0">
+     <Button Name="Minimize" Width="34" Height="30" Padding="0" Background="Transparent" ToolTip="最小化"><Path Data="M1,6 H13" Stroke="#ECF5FF" StrokeThickness="1.5"/></Button>
+     <Button Name="CloseWindow" Width="34" Height="30" Padding="0" Background="Transparent" ToolTip="关闭"><Path Data="M1,1 L12,12 M1,12 L12,1" Stroke="#ECF5FF" StrokeThickness="1.5"/></Button>
+    </StackPanel>
+   </Grid>
+   <StackPanel Margin="34,77,34,0" VerticalAlignment="Top">
+    <TextBlock Name="Title" FontWeight="Bold" FontSize="28">安装 OP工作台</TextBlock>
+    <TextBlock Name="Subtitle" Foreground="#ACBBD3" Margin="0,9,0,0">为当前用户安装，游戏资源可在启动后按需下载。</TextBlock>
+   </StackPanel>
+   <Border Margin="32,173,32,119" CornerRadius="16" Background="#D91A2232" BorderBrush="#27C3D4FF" BorderThickness="1" Padding="21,18">
+    <Grid>
+     <StackPanel Name="Options">
+      <TextBlock FontWeight="SemiBold">安装位置</TextBlock>
+      <DockPanel Margin="0,12,0,20">
+       <Button Name="Browse" DockPanel.Dock="Right" Margin="10,0,0,0" Height="44">浏览…</Button>
+       <Border CornerRadius="10" Background="#101624" BorderBrush="#354157" BorderThickness="1" Padding="12,0">
+        <DockPanel>
+         <Path VerticalAlignment="Center" Data="M1,2 H8 L10,5 H19 V16 H1 Z" Stroke="#92A8C4" StrokeThickness="1.5"/>
+         <TextBox Name="Folder" Margin="10,0,0,0" Background="Transparent" Foreground="#E3EAF6" CaretBrush="White" VerticalContentAlignment="Center" BorderThickness="0" FontSize="13" AutomationProperties.Name="安装位置"/>
+        </DockPanel>
+       </Border>
+      </DockPanel>
+      <StackPanel Orientation="Horizontal">
+       <CheckBox Name="Desktop" IsChecked="True">创建桌面快捷方式</CheckBox>
+       <CheckBox Name="Launch" IsChecked="True" Margin="32,0,0,0">完成后启动工作台</CheckBox>
+      </StackPanel>
+      <TextBlock Name="SizeHint" FontSize="12" Foreground="#94A5BF" Margin="0,17,0,0"/>
+     </StackPanel>
+     <StackPanel Name="Status" Visibility="Collapsed" VerticalAlignment="Center">
+      <TextBlock Name="Phase" FontSize="17" FontWeight="SemiBold"/>
+      <ProgressBar Name="Bar" Height="7" Margin="0,19" Background="#303F58" Foreground="#74DEFF" BorderThickness="0" IsIndeterminate="True"/>
+      <TextBlock Name="Detail" TextWrapping="Wrap" Foreground="#B6C4DE"/>
+     </StackPanel>
+    </Grid>
+   </Border>
+   <Grid VerticalAlignment="Bottom" Margin="34,0,34,34">
+    <TextBlock Name="Hint" Width="304" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Left" FontSize="12" Foreground="#A3B0C6">Windows x64　·　仅安装工作台</TextBlock>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+     <Button Name="Cancel" Width="90" Height="44" Margin="0,0,12,0">取消</Button>
+     <Button Name="Go" Width="148" Height="44" FontWeight="Bold" Foreground="#091629" FontSize="15">
+      <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#A7F1FA" Offset="0"/><GradientStop Color="#87B9FF" Offset="1"/></LinearGradientBrush></Button.Background>
+      立即安装
+     </Button>
+    </StackPanel>
+   </Grid>
+  </Grid>
+ </Border>
+</Window>

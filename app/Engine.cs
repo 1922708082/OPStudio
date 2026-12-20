@@ -23,6 +23,14 @@ sealed partial class Engine(string home)
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     public string Cache => Directory.CreateDirectory(Path.Combine(home,"cache")).FullName;
     public string Zip(Asset asset) => Path.Combine(Cache,asset.Hash+".zip");
+    public void RemoveCache(Asset item)
+    {
+        if(item.Id is not ("stable" or "master" or "default" or "alt") ||
+           item.Hash.Length!=64||!item.Hash.All(char.IsAsciiHexDigit))throw new IOException("只能移除云端缓存。");
+        var path=Safe(home,"cache/"+item.Hash+".zip");
+        if(!File.Exists(path))throw new IOException("缓存文件已不存在，请刷新。");
+        File.Delete(path);
+    }
     public static string Digest(Stream s) => Convert.ToHexStringLower(SHA256.HashData(s));
     public static string Digest(string path) { using var s = File.OpenRead(path); return Digest(s); }
     public static T Read<T>(string path) => JsonSerializer.Deserialize<T>(File.ReadAllBytes(path),Json) ?? throw new InvalidDataException("记录为空");

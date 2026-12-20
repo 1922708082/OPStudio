@@ -47,7 +47,7 @@
         <div class="brand-text">
           <strong>OP工作台</strong>
           <span class="brand-biz" id="businessBadge" hidden>BUSINESS</span>
-          <em id="appVersion">v0.3.0</em>
+          <em id="appVersion">v0.3.1 Beta</em>
         </div>
       </div>
 
@@ -115,7 +115,7 @@ const icons={check:'M5 12l4 4L20 5',disk:'M3 15h18v5H3zM3 15l3-10h12l3 10m-5 2.5
  tune:'M4 8h6m4 0h6M4 16h10m4 0h2M10 6h4v4h-4zM14 14h4v4h-4z',
  arrow:'M5 12h14m-6-6 6 6-6 6'};
 const icon=n=>'<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[n]+'"/></svg>';
-const pages=['游戏库','资源与更新','备份与还原','操作记录','使用说明','设置与关于'], nav=['library','box','undo','log','eye','tune'];
+const pages=['游戏库','游戏资源','备份与还原','操作记录','使用说明','设置'], nav=['library','box','undo','log','eye','tune'];
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const btn=(text,click,kind='',i='')=>'<button class="btn '+kind+'" onclick="'+click+'">'+(i?icon(i):'')+text+'</button>';
 let page=0,pack=0,model,waiting=false;
@@ -231,11 +231,11 @@ function scriptOptions(g){
 }
 function scriptMenu(){
  const g=model.games[model.selected];
- showMenu($('#script'),'安装后脚本',scriptOptions(g),g.script,name=>{if(name!==g.script)command('script',{name,args:''})})
+ showMenu($('#script'),'安装后脚本',scriptOptions(g),g.script,name=>{if(name!==g.script)postWorkbench('script',{name,args:''})})
 }
 
 function startScan(root){
- chosen.clear();scanPending=true;command('scan',{root})
+ chosen.clear();scanPending=true;postWorkbench('scan',{root})
 }
 function scanResults(){
  const rows=model.candidates.map((c,i)=>'<label class="row"><input type="checkbox" data-id="'+i+'" onchange="checkGame('+i+',this.checked)"><span class="thumb" data-candidate="'+i+'">'+esc(c.name.slice(0,2))+'</span><span class="title"><b>'+esc(c.name)+'</b><small title="'+esc(c.exe)+'">'+esc(c.exe)+'</small></span><span class="tag">'+esc(c.reason)+'</span></label>').join('');
@@ -272,7 +272,7 @@ function selectAll(){
  const all=chosen.size!==model.candidates.length;
  document.querySelectorAll('.scans input').forEach(el=>{el.checked=all;checkGame(Number(el.dataset.id),all)})
 }
-function addChecked(){if(!chosen.size)return;command('addFound',{ids:[...chosen]});chosen.clear();page=0}
+function addChecked(){if(!chosen.size)return;postWorkbench('addFound',{ids:[...chosen]});chosen.clear();page=0}
 
 
 function send(action,index=0){if(!waiting||action==='cancel')chrome.webview.postMessage({action,index,pack})}
@@ -336,20 +336,47 @@ function setPalette(i){
  $('.themes').innerHTML='<button class="btn ghost small icon-only" id="switchTheme" title="'+label+'" aria-label="'+label+'" onclick="theme('+(light?0:1)+',this)">'+icon(light?'moon':'sun')+'</button>';
 }
 function size(bytes){return bytes<1e6?Math.round(bytes/1e3)+' KB':bytes>=1e9?(bytes/1e9).toFixed(2)+' GB':(bytes/1e6).toFixed(1)+' MB'}
-function resources(){
- const list=model.packs.map((a,i)=>'<div class="detail between"><div class="title"><b>'+esc(a.title)+'</b><small>'+size(a.bytes)+' · '+(a.ready?'已缓存，可离线使用':'云端资源')+'</small></div>'+
- (a.ready?btn('选择此包','choose('+i+');go(0)','','box'):a.id.startsWith('local-')?'<small>本地文件缺失</small>':btn('下载','get('+i+')','primary','download'))+'</div>').join('');
- const profiles=['默认档','关闭伪 DLSS5'].map((name,i)=>'<div class="detail between"><div class="title"><b>FSR4Lite · '+name+'</b><small>配置文件 · 36 KB</small></div>'+(model.profiles[i]?'<span class="tag">'+icon('check')+'已就绪</span>':btn('下载',"command('get',{id:'"+(i?'alt':'default')+"'})",'','download'))+'</div>').join('');
- return '<section class="card panel"><div class="between"><h2>云端资源</h2><small>多线程下载 · 断点续传 · SHA-256 校验</small></div>'+list+profiles+'</section>'+
- '<section class="card panel"><div class="between"><div class="title"><b>工作台更新</b><small>当前版本 '+esc(model.version)+(model.latest?'　最新版本 '+esc(model.latest):'　启动时自动检查')+'</small></div><div class="flex">'+btn('检查更新',"send('check')",'','undo')+(model.upgrade?btn('立即更新','updatePrompt()','primary','download'):'')+'</div></div><p class="note">GitHub · Gitee · GitCode　自动选择可用的已签名版本。</p></section>';
+function removeDialog(id){
+ const f=[...model.packs,...model.profileFiles].find(x=>x.id===id);
+ if(!f||!['stable','master','default','alt'].includes(id))return;
+ popup('移除下载缓存？','<p><b>'+esc(f.title)+'</b> · '+size(f.bytes)+'</p><p>只删除本机下载的资源包，已安装的游戏组件、配置和备份都将保留。以后可重新下载。</p>',btn('移除缓存',"postWorkbench('removeCache',{id:'"+id+"',hash:'"+f.hash+"'})",'danger'))
 }
+function removeButton(a){
+ return ['stable','master','default','alt'].includes(a.id)?btn('移除',"removeDialog('"+a.id+"')",'link discard'):''
+}
+function resources(){
+ const list=model.packs.map((a,i)=>'<div class="detail between"><div class="title"><b>'+esc(a.title)+'</b><small>'+size(a.bytes)+' · '+(a.ready?'已缓存，可离线使用':'云端资源')+'</small></div><div class="flex">'+
+ (a.ready?removeButton(a)+btn('选择此包','choose('+i+');go(0)','','box'):a.id.startsWith('local-')?'<small>本地文件缺失</small>':btn('下载','get('+i+')','primary','download'))+'</div></div>').join('');
+ const profiles=model.profileFiles.map((a,i)=>'<div class="detail between"><div class="title"><b>'+esc(a.title)+'</b><small>配置文件 · '+size(a.bytes)+'</small></div><div class="flex">'+(model.profiles[i]?removeButton(a)+'<span class="tag">'+icon('check')+'已就绪</span>':btn('下载',"postWorkbench('get',{id:'"+a.id+"'})",'','download'))+'</div></div>').join('');
+ return '<section class="card panel"><div class="between"><h2>云端资源</h2><small>多线程下载 · 断点续传 · SHA-256 校验</small></div>'+list+profiles+'</section>';
+}
+function busyDialog(state){
+ waiting=true;
+ D.innerHTML='<h2>正在处理，请稍候</h2>'+(state.downloading?
+ '<div class="transfer"><div class="between"><b id="percent">准备下载</b><small id="rate"></small></div><div id="track" role="progressbar" aria-label="文件下载" aria-valuemin="0" aria-valuemax="100"><div></div></div><div id="progressText" aria-live="polite"></div></div>':
+ '<progress id="wait" max="100"></progress>')+(state.canCancel?'<div class="actions flex">'+btn(state.downloading?'暂停下载':'取消',"send('cancel')")+'</div>':'');
+ if(!D.open)D.showModal()
+}
+function downloadProgress(s){
+ if(!waiting||!D.open||!$('#track'))return;
+ const progress=Math.max(0,Math.min(s.complete?100:99,s.progress));
+ const bar=$('#track');
+ const retry=Number(bar.getAttribute('aria-valuenow'))>progress;
+ bar.setAttribute('aria-valuenow',progress);
+ bar.firstChild.style.transform='scaleX('+(progress/100)+')';
+ $('#percent').textContent=s.complete?'100% · 校验通过':s.verifying?'正在合并与校验':retry?'正在切换下载源':progress+'%';
+ $('#rate').textContent=s.speed>0&&!s.verifying?size(s.speed)+'/s':'';
+ $('#progressText').textContent=size(s.current)+' / '+size(s.total);
+ if(s.complete)D.querySelector('.actions')?.remove()
+}
+
 let pendingUpdate=false,notified='';
 function updatePrompt(){
  if(!model.upgrade)return;
  pendingUpdate=false;
  notified=model.latest;
- const actions='<div class="actions flex">'+btn('稍后提醒','D.close()')+btn('更新并重启',"command('update',{version:model.latest})",'primary','download')+'</div>';
- D.innerHTML='<div id="upgrade"><div class="flex"><img width="46" height="46" src="https://art.op.invalid/brand.png" alt=""><div><h2>发现新版 OP工作台</h2><small>v'+esc(model.version)+' → v'+esc(model.latest)+'　·　'+size(model.installerBytes)+'</small></div></div><p class="release-notes">'+esc(model.notes||'本次更新包含体验优化与问题修复。')+'</p><small>确认后自动下载、校验并安装。游戏库、备份和设置会保留。</small>'+actions+'</div>';
+ const actions='<div class="actions flex">'+btn('稍后提醒','D.close()')+btn('更新并重启',"postWorkbench('update',{version:model.latest})",'primary','download')+'</div>';
+ D.innerHTML='<div id="upgrade"><div class="flex"><img width="46" height="46" src="https://art.op.invalid/brand.png" alt=""><div><h2>发现新版 OP工作台</h2><small>v'+esc(model.version)+' → v'+esc(model.latest)+'　·　'+size(model.installerBytes)+'</small></div></div><div class="release-notes">'+releaseNotes(model.notes)+'</div><small>确认后自动下载、校验并安装。游戏库、备份和设置会保留。</small>'+actions+'</div>';
  if(!D.open)D.showModal()
 }
 function notifyUpdate(){
@@ -358,27 +385,18 @@ function notifyUpdate(){
 }
 D.addEventListener('close',()=>setTimeout(notifyUpdate,120));
 function cloud(state){
- Object.assign(model,{latest:state.latest,upgrade:state.upgrade,notes:state.notes,installerBytes:state.installerBytes,packs:state.packs});
- if(page===1&&!waiting&&!D.open)render();
+ Object.assign(model,{checkedAt:state.checkedAt,latest:state.latest,upgrade:state.upgrade,notes:state.notes,installerBytes:state.installerBytes,packs:state.packs});
+ if((page===1||page===5)&&!waiting&&!D.open)render();
  pendingUpdate=state.upgrade&&notified!==state.latest;
  notifyUpdate()
 }
-function downloadProgress(s){
- const bar=$('#wait');
- if(!bar)return;
- bar.value=s.progress;
- const info=$('#progressText');
- if(info)info.textContent=s.progress+'%　'+size(s.current)+' / '+size(s.total)+(s.speed>0?'　'+size(s.speed)+'/s':'');
- if(s.progress===100)D.querySelector('h2').textContent='正在校验文件…'
-}
-
-function command(action,data={}){if(!waiting)chrome.webview.postMessage({action,pack,...data})}
+function postWorkbench(action,data={}){if(!waiting)chrome.webview.postMessage({action,pack,...data})}
 function popup(title,content,actions=''){
  D.innerHTML='<h2>'+title+'</h2>'+content+'<div class="actions flex">'+btn('关闭','D.close()')+actions+'</div>';
  if(!D.open)D.showModal()
 }
 function paste(){
- popup('批量添加游戏','<p>每行一个 EXE 完整路径，已添加的目录会自动跳过。</p><textarea rows="8" placeholder="D:\\Games\\Example\\Game.exe"></textarea>',btn('添加到游戏库', "command('paste',{text:D.querySelector('textarea').value})",'primary'));
+ popup('批量添加游戏','<p>每行一个 EXE 完整路径，已添加的目录会自动跳过。</p><textarea rows="8" placeholder="D:\\Games\\Example\\Game.exe"></textarea>',btn('添加到游戏库', "postWorkbench('paste',{text:D.querySelector('textarea').value})",'primary'));
  D.querySelector('textarea').focus()
 }
 function manifest(p){
@@ -386,13 +404,13 @@ function manifest(p){
 }
 function profileButtons(g){
  return '<div class="spacer"></div><div class="between field"><strong>FSR4Lite</strong><span class="tag">'+(g.profile==='alt'?'关闭伪 DLSS5':g.profile?'默认档':'未启用')+'</span></div><div class="flex toolrow">'+
- ['默认档','关闭伪 DLSS5','关闭'].map((label,i)=>'<button class="btn" '+((i<2?!model.profiles[i]:!g.profile)?'disabled':'')+' onclick="command(\'profile\',{mode:\''+['default','alt','off'][i]+'\'})">'+label+'</button>').join('')+'</div>'+
+ ['默认档','关闭伪 DLSS5','关闭'].map((label,i)=>'<button class="btn" '+((i<2?!model.profiles[i]:!g.profile)?'disabled':'')+' onclick="postWorkbench(\'profile\',{mode:\''+['default','alt','off'][i]+'\'})">'+label+'</button>').join('')+'</div>'+
  (model.profiles.every(Boolean)?'':'<p class="note">在资源页下载对应档位后即可启用。</p>')
 }
 function setupScript(g){
  const o=scriptOptions(g).find(x=>x[0]===g.script);
  return '<div class="field"><span>安装后脚本</span><button class="btn" id="script" aria-haspopup="menu" aria-expanded="false" onclick="scriptMenu()" title="'+esc(g.script)+'">'+icon(o[3])+'<span>'+esc(o[1])+'</span>'+icon('chevron')+'</button></div>'+
- (g.script==='none'?'':'<div class="flex toolrow"><input id="args" placeholder="可选启动参数" value="'+esc(g.args)+'">'+btn('保存参数',"command('args',{args:document.getElementById('args').value})",'link')+'</div>'+(g.installed?btn('运行已选脚本',"send('run')",'link','arrow'):''))
+ (g.script==='none'?'':'<div class="flex toolrow"><input id="args" placeholder="可选启动参数" value="'+esc(g.args)+'">'+btn('保存参数',"postWorkbench('args',{args:document.getElementById('args').value})",'link')+'</div>'+(g.installed?btn('运行已选脚本',"send('run')",'link','arrow'):''))
 }
 function manage(i){
  const g=model.games[i];
@@ -401,12 +419,72 @@ function manage(i){
 }
 function extraPage(){
  if(page===4)return '<section class="card panel"><h2>使用说明</h2><div class="detail"><b>1　下载资源</b><p class="desc">进入资源页，选择正式版或 Master 加强版。两个 FSR4Lite 档位可单独下载。下载中断后再次点击下载即可续传，校验完成后可离线使用。</p></div><div class="detail"><b>2　选择游戏</b><p class="desc">在首页直接扫描所有本地磁盘，或用箭头指定磁盘和文件夹。也可以手动选择实际游戏进程的 EXE。每个目录有独立资源包、脚本和备份。关闭游戏后查看替换预览，确认后再安装。在线游戏可能有反作弊限制，请勿擅自使用。</p></div><div class="detail"><b>3　脚本和档位</b><p class="desc">脚本默认关闭。可选自动检测、包内脚本或外部程序，运行前请核对路径。脚本可能改动其他文件，工具仅还原自己记录的路径。FSR4Lite 首次启用时备份原配置，默认档保留伪 DLSS5，另一档将其关闭。</p></div><div class="detail"><b>4　还原或迁移</b><p class="desc">还原时保留后续修改的文件，冲突会列在操作记录中。迁移前请先复制旧版备份，选择 OP安装控制台_备份 文件夹。迁移后避免同时用两版程序管理相同目录。</p></div></section>';
- return '<section class="card panel"><h2>OP工作台</h2><p class="desc">版本 '+esc(model.version)+' · Windows x64<br>OptiScaler 组件管理、备份与还原。免费使用，无广告。</p><div class="detail">本地数据<p class="desc">游戏列表、设置、缓存与备份保存在本机。检查更新时仅请求发布清单和用户选择的文件。</p></div><div class="detail">致谢<p class="desc">感谢原版 OP 安装控制台作者、大大大怪将军及社区贡献者。独立重写版，兼容性取决于具体游戏与驱动。</p></div>'+btn('资源与更新','go(1)','','download')+'</section>'
+ return settingsPage()
 }
+const historyItems=[
+ {v:'0.3.1',date:'2026-12-20',label:'测试版',items:[
+  ['新增','在首页管理显卡显示名，支持备份和恢复 NVIDIA 驱动原名。'],
+  ['新增','独立安装器支持自选目录、桌面快捷方式和安装后启动。'],
+  ['修复','解决部分 WebView2 版本下更新、配置下载等按钮点击无响应的问题。'],
+  ['优化','下载进度显示传输速度和校验状态，续传时从已有数据量开始。'],
+  ['新增','可单独移除已下载的资源缓存，保留游戏文件与备份。'],
+  ['调整','软件更新移入设置，资源页只管理游戏组件和配置。'],
+  ['新增','更新日志支持按版本展开，离线也能查看历史记录。']
+ ]},
+ {v:'0.3.0',date:'2026-12-20',label:'正式版',items:[
+  ['新增','启动时自动检查更新，可在提示窗口确认更新或稍后提醒。'],
+  ['新增','游戏资源和两档 FSR4Lite 改为云端下载，支持四路并行、换源和断点续传。'],
+  ['调整','启用新版 OP 图标，主题动画默认开启。']
+ ]}
+];
+let expanded=new Set([historyItems[0].v]);
+function releaseNotes(notes){
+ const rows=String(notes||'更新包含体验优化与问题修复。').split(/\r?\n/).map(s=>s.replace(/^[-•]\s*/,'').trim()).filter(Boolean);
+ return '<ul class="note-lines">'+rows.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul>'
+}
+function changeLog(){
+ const records=historyItems.slice();
+ if(model.upgrade&&!records.some(r=>r.v===model.latest))
+  records.unshift({v:model.latest,label:'可更新',date:'',notes:model.notes});
+ return records.map((r,i)=>'<details class="version-entry" data-version="'+esc(r.v)+'" '+(expanded.has(r.v)?'open':'')+'><summary>'+
+ '<span class="ver">v'+esc(r.v)+'</span><span class="track">'+esc(r.label)+'</span>'+(r.v===model.version?'<span class="current-mark">当前版本</span>':'')+
+ '<time>'+esc(r.date)+'</time>'+icon('chevron')+'</summary>'+
+ (r.items?'<ul>'+r.items.map(([type,msg])=>'<li><span>'+esc(type)+'</span>'+esc(msg)+'</li>').join('')+'</ul>':releaseNotes(r.notes))+'</details>').join('')
+}
+function gpuDialog(){
+ const cards=model.cards.map((card,i)=>'<section class="gpu-card"><small>适配器 '+esc(card.slot)+'</small><div class="between"><b>'+esc(card.original)+'</b>'+(card.backed?'<span class="tag">已备份原名</span>':'')+'</div><p>当前显示　'+esc(card.current)+'</p>'+
+ (card.conflict?'<p>检测到驱动或名称变化，已暂停写入。请先核对原名备份。</p>':'<div class="flex">'+btn('选择伪装型号','chooseGpu('+i+')','','tune')+(card.backed?btn('恢复原名','reviewGpu('+i+',-1)','','undo'):'')+'</div>')+'</section>').join('');
+ popup('显卡伪装','<div class="gpu-list">'+(cards||'<p>未检测到支持的 NVIDIA 显卡驱动。</p>')+'</div><p class="note">仅更改 Windows 驱动显示名称，不会改变硬件、显存、设备 ID 或解锁新功能。请先退出游戏。修改需管理员确认，可能要重启系统才能生效。</p>')
+}
+function chooseGpu(i){
+ const card=model.cards[i];
+ const choices=model.aliases.map((name,j)=>'<button class="btn" '+(card.current===name?'disabled':'')+' onclick="reviewGpu('+i+','+j+')">'+esc(name.replace('NVIDIA GeForce ',''))+'</button>').join('');
+ popup('选择显示型号','<p>当前显示　'+esc(card.current)+'</p><div class="gpu-presets">'+choices+'</div>',btn('返回','gpuDialog()'))
+}
+function reviewGpu(i,j){
+ const c=model.cards[i],target=j<0?c.original:model.aliases[j];
+ popup('确认显卡显示名称','<p>'+esc(c.current)+'<br>↓<br><b>'+esc(target)+'</b></p><p>首次更改会保存原始名称。仅修改此适配器的显示名，不改变硬件性能。卸载工作台前请先恢复。</p>',btn('返回','gpuDialog()')+btn('请求管理员确认',"postWorkbench('gpuAlias',{slot:model.cards["+i+"].slot,choice:"+j+"})",'primary','shield'))
+}
+
+function settingsPage(){
+ const info=model.upgrade?'可更新至 v'+esc(model.latest):model.latest?'已是最新版本':'启动时自动检查';
+ return '<section id="software" class="card panel"><div class="between"><div class="flex version-header"><img width="52" height="52" alt="" src="https://art.op.invalid/brand.png"><div><h2>软件更新</h2><small>OP工作台 v'+esc(model.version)+' · 测试版　/　Windows x64</small></div></div><div class="flex">'+
+ btn('检查更新',"send('check')",'','undo')+(model.upgrade?btn('立即更新','updatePrompt()','primary','download'):'')+'</div></div>'+
+ '<div class="feed-status"><span>'+icon(model.upgrade?'download':'shield')+info+'</span><small>'+(model.checkedAt?'上次检查 '+esc(model.checkedAt):'确认后自动下载、安装并重启')+'</small></div></section>'+
+ '<section class="card panel" id="changelog"><h2>更新日志</h2>'+changeLog()+'</section>'+
+ '<section class="card panel about"><details><summary>关于 OP工作台'+icon('chevron')+'</summary><p class="desc">用于管理、备份与还原 OptiScaler 游戏组件。游戏库、设置和备份保存在本机。更新只请求版本清单与所选文件。</p><p class="desc">自有源码采用 MPL-2.0。感谢原版 OP 安装控制台作者、大大大怪将军及社区贡献者。</p></details></section>'
+}
+document.addEventListener('toggle',ev=>{
+ const el=ev.target;
+ if(el.matches?.('.version-entry')&&el.isConnected){
+   if(el.open)expanded.add(el.dataset.version);else expanded.delete(el.dataset.version)
+ }
+},true);
+
 function home(){
  const g=model.games[model.selected],p=model.packs[pack];
  const main=!g?btn('手动添加',"send('add')",'','plus'):g.installed?btn('还原原文件',"send('restore')",'primary','undo'):p.ready?btn('预览并安装',"send('preview')",'primary','eye'):btn('下载资源','get(pack)','primary','download');
- $('#homeTools').innerHTML=g?scanButton()+main:main+scanButton();
+ $('#homeTools').innerHTML=btn('显卡伪装','gpuDialog()','','tune')+(g?scanButton()+main:main+scanButton());
  const rows=model.games.map((x,i)=>btn('<span class="thumb" data-game="'+i+'">'+esc(x.name.slice(0,2).toUpperCase())+'</span><span class="title"><b>'+esc(x.name)+'</b><small>'+esc(x.installed?x.package:x.dir)+'</small></span><span class="tag '+(x.installed?'':'off')+'"><i class="dot"></i>'+(x.installed?(x.complete?(x.profile==='alt'?'F4L · N':x.profile?'F4L':'已部署'):'待还原'):'未安装')+'</span>',"manage("+i+")",'row '+(i===model.selected?'active':''))).join('');
  const library='<section class="card panel"><div class="between"><h2 class="flex">我的游戏 <span class="count">'+model.games.length+'</span></h2><div class="flex">'+(g?btn('添加',"send('add')",'link','plus'):'')+'</div></div><div class="list">'+(rows||'<button class="emptyzone" onclick="paste()">'+icon('library')+'<b>批量添加</b><small>每行粘贴一个游戏 EXE 路径</small></button>')+'</div>'+
  (g?'<div class="flex toolrow">'+btn('安装全部',"send('installAll')")+btn('还原全部',"send('restoreAll')")+btn('目录',"send('folder')",'link','folder')+btn('粘贴','paste()','link')+btn('刷新',"send('refresh')",'link')+(!g.installed?btn('移除',"send('remove')",'link'):'')+'</div>':'')+'</section>';
@@ -422,7 +500,7 @@ function render(){
  document.querySelectorAll('.nav-item').forEach((b,i)=>b.classList.toggle('active',page===i));
  $('h1').textContent=pages[page];
  $('#homeTools').replaceChildren();
- $('#summary').textContent=page===0?(model.games.length?'共 '+model.games.length+' 款游戏　·　已安装 '+model.games.filter(g=>g.installed).length+' 款　·　已缓存 '+model.packs.filter(p=>p.ready).length+' 个资源包':'扫描本机游戏，或手动选择游戏主程序。'):['','管理本地资源和工作台版本','查看已部署的游戏和原始文件','最近 100 条本机操作','从下载到还原','版本与项目信息'][page];
+ $('#summary').textContent=page===0?(model.games.length?'共 '+model.games.length+' 款游戏　·　已安装 '+model.games.filter(g=>g.installed).length+' 款　·　已缓存 '+model.packs.filter(p=>p.ready).length+' 个资源包':'扫描本机游戏，或手动选择游戏主程序。'):['','按需下载游戏组件和配置','查看已部署的游戏和原始文件','最近 100 条本机操作','从下载到还原','软件更新与版本记录'][page];
  requestAnimationFrame(moveNavIndicator);
  $('#boot').classList.add('gone');
  let html='';
@@ -436,7 +514,7 @@ function render(){
  document.querySelectorAll('.page .row').forEach((el,i)=>el.title=model.games[i].name+' · '+model.games[i].dir);
  document.querySelectorAll('.page .row').forEach((el,i)=>el.oncontextmenu=ev=>{
   ev.preventDefault();
-  popup(esc(model.games[i].name),'<p>'+esc(model.games[i].dir)+'</p>',btn('游戏目录',"command('context',{index:"+i+",folder:'game'})")+(model.games[i].installed?btn('备份目录',"command('context',{index:"+i+",folder:'backup'})"):''))
+  popup(esc(model.games[i].name),'<p>'+esc(model.games[i].dir)+'</p>',btn('游戏目录',"postWorkbench('context',{index:"+i+",folder:'game'})")+(model.games[i].installed?btn('备份目录',"postWorkbench('context',{index:"+i+",folder:'backup'})"):''))
  });
  $('footer').innerHTML=icon('shield')+esc(model.logs[0]||'游戏组件与客户端独立管理 · 卸载控制台会保留个人数据。');
 }
@@ -472,7 +550,7 @@ chrome.webview.addEventListener('message',e=>{
  if(state.preview){waiting=false;manifest(state.preview);return}
  if(state.stage){if(D.open)D.querySelector('h2').textContent=state.stage;return}
  if(state.busy){
-  waiting=true; D.innerHTML='<h2>正在处理，请稍候</h2><progress id="wait" max="100"></progress><div id="progressText" aria-live="polite"></div>'+(state.canCancel?btn('取消',"send('cancel')"):'');if(!D.open)D.showModal();
+  busyDialog(state)
  }else if(state.progress!=null){downloadProgress(state)}
  else{waiting=false;D.close();model=state;pack=model.games[model.selected]?.pack??pack;if(!loaded){loaded=true;page=state.initial||0;theme(state.theme)}render();if(scanPending){scanPending=false;scanResults()}
  else if(state.notice==='update')updatePrompt();

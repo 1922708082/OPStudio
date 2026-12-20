@@ -12,86 +12,15 @@
       <RegistrySearch Id="PreviousDesktop" Root="HKCU" Key="Software\OPStudio" Name="Desktop" Type="raw"/>
     </Property>
     <SetProperty Id="DESKTOP" Value="1" Before="CostInitialize" Sequence="both" Condition="NOT INSTALLDIR AND NOT Installed"/>
+    <Property Id="OPFOLDER" Secure="yes"/>
+    <Property Id="OPDESKTOP" Secure="yes"/>
+    <SetProperty Id="INSTALLDIR" Value="[OPFOLDER]" After="CostInitialize" Sequence="execute" Condition="OPFOLDER AND NOT Installed"/>
+    <SetProperty Id="DESKTOP" Action="OverrideDesktop" Value="[OPDESKTOP]" After="CostInitialize" Sequence="execute" Condition="OPDESKTOP AND NOT Installed"/>
     <Property Id="LAUNCHAPP" Secure="yes"/>
     <CustomAction Id="OpenWorkbench" FileRef="Exe" ExeCommand="" Execute="immediate" Return="asyncNoWait" Impersonate="yes"/>
     <InstallExecuteSequence>
       <Custom Action="OpenWorkbench" After="InstallFinalize" Condition="LAUNCHAPP=1 AND NOT Installed AND NOT REMOVE"/>
     </InstallExecuteSequence>
-    <Binary Id="Brand" SourceFile="app\studio.ico"/>
-    <Property Id="DefaultUIFont" Value="Regular"/>
-    <UI>
-      <TextStyle Id="Regular" FaceName="Microsoft YaHei UI" Size="9"/>
-      <TextStyle Id="Heading" FaceName="Microsoft YaHei UI" Size="15" Bold="yes" Red="21" Green="46" Blue="92"/>
-      <TextStyle Id="Label" FaceName="Microsoft YaHei UI" Size="9" Bold="yes"/>
-      <TextStyle Id="Dim" FaceName="Microsoft YaHei UI" Size="9" Red="78" Green="92" Blue="111"/>
-      <Dialog Id="Setup" Width="396" Height="262" Title="安装 OP工作台">
-        <Control Id="Logo" Type="Icon" X="20" Y="16" Width="38" Height="38" IconSize="48" Text="Brand" FixedSize="yes"/>
-        <Control Id="Title" Type="Text" X="67" Y="15" Width="310" Height="23" Text="{\Heading}安装 OP工作台"/>
-        <Control Id="Steps" Type="Text" X="68" Y="40" Width="312" Height="16" Text="{\Dim}1  安装选项       /       2  安装中       /       3  完成"/>
-        <Control Id="Line" Type="Line" X="20" Y="66" Width="356" Height="1"/>
-        <Control Id="Destination" Type="Text" X="21" Y="80" Width="354" Height="15" Text="{\Label}安装位置"/>
-        <Control Id="Location" Type="PathEdit" X="20" Y="100" Width="289" Height="21" Property="INSTALLDIR"/>
-        <Control Id="Browse" Type="PushButton" X="315" Y="99" Width="61" Height="23" Text="浏览…">
-          <Publish Event="SpawnDialog" Value="Folders"/>
-        </Control>
-        <Control Id="DesktopOption" Type="CheckBox" X="20" Y="134" Width="310" Height="18" Property="DESKTOP" CheckBoxValue="1" Text="创建桌面快捷方式"/>
-        <Control Id="Explain" Type="Text" X="21" Y="164" Width="355" Height="36" Text="{\Dim}仅为当前用户安装。游戏资源可在安装后按需下载。升级会保留游戏库、设置和备份。"/>
-        <Control Id="LineEnd" Type="Line" X="0" Y="210" Width="396" Height="1"/>
-        <Control Id="Version" Type="Text" X="21" Y="230" Width="140" Height="16" Text="{\Dim}v[ProductVersion]   ·   Windows x64"/>
-        <Control Id="Install" Type="PushButton" X="208" Y="223" Width="95" Height="26" Text="立即安装" Default="yes">
-          <Publish Event="SetTargetPath" Value="INSTALLDIR" Order="1"/>
-          <Publish Event="EndDialog" Value="Return" Order="2"/>
-        </Control>
-        <Control Id="Cancel" Type="PushButton" X="311" Y="223" Width="65" Height="26" Text="取消" Cancel="yes">
-          <Publish Event="EndDialog" Value="Exit"/>
-        </Control>
-      </Dialog>
-      <Dialog Id="Folders" Width="360" Height="274" Title="选择 OP工作台 安装位置">
-        <Control Id="Drives" Type="DirectoryCombo" X="16" Y="15" Width="235" Height="82" Property="INSTALLDIR" Fixed="yes"/>
-        <Control Id="Up" Type="PushButton" X="257" Y="14" Width="41" Height="20" Text="上级">
-          <Publish Event="DirectoryListUp" Value="0"/>
-        </Control>
-        <Control Id="New" Type="PushButton" X="302" Y="14" Width="42" Height="20" Text="新建">
-          <Publish Event="DirectoryListNew" Value="0"/>
-        </Control>
-        <Control Id="List" Type="DirectoryList" X="16" Y="40" Width="328" Height="140" Property="INSTALLDIR"/>
-        <Control Id="Path" Type="PathEdit" X="16" Y="190" Width="328" Height="22" Property="INSTALLDIR"/>
-        <Control Id="Choose" Type="PushButton" X="200" Y="230" Width="68" Height="25" Text="选择" Default="yes">
-          <Publish Event="SetTargetPath" Value="INSTALLDIR" Order="1"/>
-          <Publish Event="EndDialog" Value="Return" Order="2"/>
-        </Control>
-        <Control Id="Back" Type="PushButton" X="276" Y="230" Width="68" Height="25" Text="取消" Cancel="yes">
-          <Publish Event="Reset" Value="0" Order="1"/>
-          <Publish Event="EndDialog" Value="Return" Order="2"/>
-        </Control>
-      </Dialog>
-      <Dialog Id="Progress" Width="396" Height="148" Title="OP工作台" Modeless="yes">
-        <Control Id="Title" TabSkip="no" Type="Text" X="22" Y="18" Width="345" Height="26" Text="{\Heading}正在安装 OP工作台"/>
-        <Control Id="Step" Type="Text" X="23" Y="51" Width="350" Height="18" Text="{\Dim}第 2 步，共 3 步   ·   正在写入文件和快捷方式"/>
-        <Control Id="Bar" Type="ProgressBar" X="23" Y="83" Width="350" Height="13" ProgressBlocks="yes">
-          <Subscribe Event="SetProgress" Attribute="Progress"/>
-        </Control>
-        <Control Id="Status" Type="Text" X="23" Y="111" Width="350" Height="18">
-          <Subscribe Event="ActionText" Attribute="Text"/>
-        </Control>
-      </Dialog>
-      <Dialog Id="Done" Width="396" Height="170" Title="OP工作台">
-        <Control Id="Title" Type="Text" X="22" Y="19" Width="350" Height="26" Text="{\Heading}安装完成"/>
-        <Control Id="Details" Type="Text" X="23" Y="54" Width="350" Height="36" Text="OP工作台 [ProductVersion] 已就绪。打开工作台后，点击「资源」下载游戏组件。"/>
-        <Control Id="Launch" Type="PushButton" X="195" Y="121" Width="100" Height="26" Default="yes" Text="打开工作台">
-          <Publish Event="DoAction" Value="OpenWorkbench" Order="1"/>
-          <Publish Event="EndDialog" Value="Return" Order="2"/>
-        </Control>
-        <Control Id="Close" Type="PushButton" X="302" Y="121" Width="72" Height="26" Cancel="yes" Text="完成">
-          <Publish Event="EndDialog" Value="Return"/>
-        </Control>
-      </Dialog>
-      <InstallUISequence>
-        <Show Dialog="Setup" Before="ExecuteAction" Condition="NOT Installed AND NOT REMOVE"/>
-        <Show Dialog="Progress" After="Setup" Condition="NOT Installed AND NOT REMOVE"/>
-        <Show Dialog="Done" OnExit="success" Condition="NOT Installed AND NOT REMOVE"/>
-      </InstallUISequence>
-    </UI>
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
         <Directory Id="INSTALLDIR" Name="OP工作台">

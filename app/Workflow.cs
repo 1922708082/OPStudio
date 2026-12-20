@@ -115,7 +115,7 @@ sealed partial class Shell
             case "context":
                 var target=games[req.GetProperty("index").GetInt32()];
                 OpenFolder(Value("folder")=="backup"?engine.Store(target.Exe):Path.GetDirectoryName(target.Exe)!);break;
-            case "refresh":icons.Clear();LoadPackages();Log("已刷新游戏和资源状态");break;
+            case "refresh":cards=GpuNames.List();icons.Clear();LoadPackages();Log("已刷新游戏和资源状态");break;
             case "install" or "restore" or "installAll" or "restoreAll":await Operate(action,ct);break;
             case "paste":
                 int before=games.Count;

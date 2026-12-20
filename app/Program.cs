@@ -12,6 +12,7 @@ static class Program
     static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if(args.FirstOrDefault()=="--display-name")return GpuNames.Apply(args);
         if(args.Contains("--ui-test")&&Commands.Get(args,"--backup-dir")==null)return 4;
         using var gate=new Mutex(true,@"Local\OPStudio-Preview-DA9C324F"+(args.Contains("--ui-test")?"-Checks":""),out var first);
         if(!first){if(!Commands.IsCli(args))MessageBox.Show("OP工作台 已经在运行。");return 3;}
@@ -43,7 +44,7 @@ static class Program
 }
 sealed partial class Shell : Form
 {
-    const string VersionText="0.3.0";
+    const string VersionText="0.3.1";
     static readonly string[] Args=Environment.GetCommandLineArgs();
     public static readonly bool Test=Args.Contains("--ui-test");
     public static readonly string Home=Path.GetFullPath(Commands.Get(Args,"--backup-dir")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OPStudio","Data"));
@@ -73,7 +74,7 @@ sealed partial class Shell : Form
     public Shell()
     {
         ConfigureWindow();
-        Text="OP工作台   ·   安装控制台   /   0.3.0";
+        Text="OP工作台   ·   安装控制台   /   0.3.1 测试版";
         Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -131,10 +132,12 @@ sealed partial class Shell : Form
     void RefreshPage(string? notice=null)
     {
         Send(new {
-            notice,notes=release?.Notes,installerBytes=release?.Installer.Bytes,drives=Scanner.Drives(),
+            cards=cards.Select(c=>new {c.Slot,c.Original,c.Current,c.Conflict,backed=c.Backup!=null}),aliases=AliasPolicy.Names,
+            notice,checkedAt,notes=release?.Notes,installerBytes=release?.Installer.Bytes,drives=Scanner.Drives(),
             candidates=found.Select(c=>new {name=c.Name,exe=c.Exe,reason=c.Reason}),
             selected,initial=Commands.Get(Args,"--page") switch {"2"=>4,"3"=>5,_=>0},
             profiles=Engine.Profiles.Select(x=>File.Exists(engine.Zip(x))),
+            profileFiles=Engine.Profiles.Select(x=>new {x.Id,x.Title,x.Hash,x.Bytes}),
             scripts=games.Count>0?AvailableScripts(games[selected]):[],
             theme=look.Theme==1?1:0,version=VersionText,latest=release?.Version,
             upgrade=release!=null && Version.Parse(release.Version)>Version.Parse(VersionText),
@@ -162,14 +165,33 @@ sealed partial class Shell : Form
         MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     async Task Fetch(Download item,string path,CancellationToken token)
     {
-        long last=0,previous=0; double speed=0;
-        await Task.Run(()=>delivery.Fetch(item,path,(n,total)=>{
-            if(Environment.TickCount64-last<150 && n!=total)return;
-            long now=Environment.TickCount64;
-            if(last>0&&now>last&&n>previous)speed=(n-previous)*1000.0/(now-last);
-            last=now;previous=n;
-            var value=new {progress=(int)(100*n/total),current=n,total,speed}; BeginInvoke(()=>Send(value));
-        },token),token);
+        long current=0,previous=0,last=0;
+        double speed=0;
+        var watch=Stopwatch.StartNew();
+        using var timer=new System.Windows.Forms.Timer {Interval=160};
+        void Tick()
+        {
+            var bytes=Math.Clamp(Interlocked.Read(ref current),0,item.Bytes);
+            long now=watch.ElapsedMilliseconds;
+            if(now-last>=500)
+            {
+                var delta=bytes-previous;
+                var rate=delta*1000.0/(now-last);
+                speed=previous==0||delta<=0?0:speed==0?rate:speed*.65+rate*.35;
+                previous=bytes;last=now;
+            }
+            Send(new {progress=Math.Min(99,100*bytes/item.Bytes),current=bytes,total=item.Bytes,speed,verifying=bytes==item.Bytes});
+        }
+        timer.Tick+=(_,_)=>Tick();
+        Tick();timer.Start();
+        try
+        {
+            await Task.Run(()=>delivery.Fetch(item,path,(n,_)=>Interlocked.Exchange(ref current,n),token),token);
+        }
+        finally{timer.Stop();}
+        token.ThrowIfCancellationRequested();
+        Send(new {progress=100,current=item.Bytes,total=item.Bytes,speed=0,complete=true});
+        await Task.Delay(260);
     }
     async void Receive(object? sender,CoreWebView2WebMessageReceivedEventArgs args)
     {
@@ -209,7 +231,7 @@ sealed partial class Shell : Form
             var pack=assets[request.TryGetProperty("pack",out var packProp)?packProp.GetInt32():0];
             var game=games.ElementAtOrDefault(selected);
             if(action is not ("ready" or "pick" or "choose" or "backup"))
-                Send(new {busy=true,canCancel=action is "get" or "check" or "update" or "installAll" or "restoreAll" or "scan"});
+                Send(new {busy=true,downloading=action is "get" or "update",canCancel=action is "get" or "check" or "update" or "installAll" or "restoreAll" or "scan"});
             void SelectPack(Asset item)
             {
                 if(game==null || engine.Status(game.Exe)!=null)return;
@@ -251,6 +273,13 @@ sealed partial class Shell : Form
                     ApplyRelease(await ReadCloud(ct));
                     Log("已验证发布清单，最新版本 "+release!.Version);
                     notice=Newer(release)?"update":"current";
+                    break;
+                case "gpuAlias":await ChangeName(request);break;
+                case "removeCache":
+                    var cached=assets.Concat(Engine.Profiles).Single(x=>x.Id==request.GetProperty("id").GetString());
+                    if(cached.Hash!=request.GetProperty("hash").GetString())throw new IOException("资源已更新，请重新确认。");
+                    engine.RemoveCache(cached);
+                    Log("已移除下载缓存 · "+cached.Title+"，未改动游戏与备份");
                     break;
                 case "get":
                     await DownloadAsset(request.TryGetProperty("id",out var rid)?rid.GetString()!:pack.Id,ct);

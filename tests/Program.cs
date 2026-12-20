@@ -19,6 +19,13 @@ string dir=Path.Combine(Path.GetTempPath(),"OPStudio-test-"+Guid.NewGuid().ToStr
 Directory.CreateDirectory(dir);
 try
 {
+    var card=new Adapter("0000","driver-a","原始显示名称",null);
+    var one=AliasPolicy.Prepare(card,0);
+    card=card with {Current=one.Pending!,Backup=one};
+    var two=AliasPolicy.Prepare(card,1);
+    Assert(two.Original=="原始显示名称"&&AliasPolicy.Prepare(card,-1).Pending==two.Original,"显卡切换保留原始显示名，允许还原");
+    Assert((card with {Fingerprint="driver-b"}).Conflict&&(card with {Current="外部修改"}).Conflict,"驱动或名称变化时阻止旧备份覆盖");
+    try{AliasPolicy.Prepare(card,99999);throw new Exception();}catch(IOException){Assert(true,"仅允许预设型号");}
     var engine=new Engine(Path.Combine(dir,"data"));
     var game=Directory.CreateDirectory(Path.Combine(dir,"游戏")).FullName;
     string exe=Path.Combine(game,"dummy.exe"), orig=Path.Combine(game,"config.ini"), save=Path.Combine(game,"new.sav");
@@ -34,6 +41,10 @@ try
     engine.Import(zip,[asset]);var plan=engine.Preview(exe,asset);
     Assert(plan.Count==2 && plan.Replace==1,"中文路径和替换预览");
     engine.Install(exe,asset,plan);
+    engine.RemoveCache(asset);
+    Assert(!File.Exists(engine.Zip(asset))&&File.ReadAllText(orig)=="样本"&&engine.Status(exe)!=null,"移除缓存不影响已部署文件和恢复记录");
+    engine.Import(zip,[asset]);
+    Assert(File.Exists(engine.Zip(asset)),"缓存可重新获取");
     File.WriteAllText(save,"新存档");
     Assert(File.ReadAllText(orig)=="样本" && engine.Status(exe)!.Complete,"安装及备份记录");
     File.WriteAllText(orig,"后续修改");

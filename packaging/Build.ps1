@@ -29,4 +29,5 @@ try {
     & $编译器 build packaging\Setup.wxs -arch x64 -d "PublishDir=$发布目录" -d "ProductVersion=$版本" -pdbtype none -out $目标
     if($LASTEXITCODE){throw '生成 MSI 失败'}
     Get-FileHash -LiteralPath $目标
+    & "$PSScriptRoot/BuildInstaller.ps1" -OutputDir $目录
 } finally {Pop-Location}

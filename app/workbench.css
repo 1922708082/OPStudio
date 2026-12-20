@@ -86,3 +86,35 @@ dialog[open]{animation:openlist .2s var(--ease-expo)}
 
 #progressText{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;margin-bottom:14px}
 #upgrade .flex{gap:14px}#upgrade h2{margin-bottom:4px}#upgrade .release-notes{white-space:pre-line;color:var(--text2);font-size:14px;padding:14px 0;border-block:1px solid var(--line);max-height:31vh;overflow:auto;margin:18px 0}#upgrade>small{display:block;line-height:1.7}
+
+/* 软件更新和版本记录 */
+.version-header{gap:14px}.version-header small{display:block;margin-top:6px}
+.feed-status,.feed-status span,.version-entry summary,.about summary{display:flex;align-items:center;gap:10px}
+.feed-status{justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:17px;font-size:13px}
+.feed-status .i{color:var(--ok)}#changelog h2{margin-bottom:12px}
+.version-entry{border-top:1px solid var(--line)}
+.version-entry summary,.about summary{list-style:none;cursor:pointer;min-height:47px;font-size:14px;font-weight:600}
+.version-entry summary .i,.about summary .i{transition:transform .22s;color:var(--muted)}
+details[open]>summary .i{transform:rotate(180deg)}
+.version-entry .ver{font:600 14px var(--mono)}
+.track,.current-mark{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;background:var(--panel3);color:var(--text2)}
+.current-mark{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.version-entry time{font:12px var(--mono);color:var(--muted);margin-left:auto}
+.version-entry ul{margin:0 0 13px;padding:0;list-style:none;font-size:13px;color:var(--text2);line-height:1.8}
+.version-entry li{display:flex;gap:12px;padding:5px 0;align-items:baseline}
+.version-entry li span{color:var(--muted);font-size:12px;flex:none}
+.about summary{justify-content:space-between;min-height:24px}
+.note-lines{padding:0 0 0 18px;margin:0}.note-lines li+li{margin-top:6px}
+#upgrade .release-notes{line-height:1.75}
+@media(max-width:920px){.version-header img{width:40px;height:40px}.version-header{gap:10px}}
+
+
+.transfer{margin-top:23px}.transfer b{font:600 16px var(--mono);font-variant-numeric:tabular-nums}
+#track{height:9px;background:var(--panel3);border-radius:12px;overflow:hidden;margin:12px 0}
+#track>div{height:100%;background:linear-gradient(90deg,#3878f9,#36cce3);transform-origin:left;transform:scaleX(0);transition:transform .16s linear;border-radius:9px}
+.transfer #progressText{font:12px var(--mono)}.btn.discard{color:var(--muted)}.btn.discard:hover{color:#e87369}
+
+.gpu-list{max-height:42vh;overflow:auto}.gpu-card{padding:17px 0;border-bottom:1px solid var(--line)}
+.gpu-card .between{margin-top:7px}.gpu-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-height:43vh;overflow:auto}
+.gpu-presets .btn{padding:10px 5px}dialog:has(.gpu-presets),dialog:has(.gpu-list){width:min(520px,90vw)}
+@media(max-width:920px){#homeTools>.btn{padding:0 11px}.page-bar{gap:10px}}

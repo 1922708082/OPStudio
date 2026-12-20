@@ -27,7 +27,7 @@ static class HttpsChecks
         string url="https://local.op.invalid";
         var installer=new Download(new FileInfo(msi).Length,Engine.Digest(msi),[url+"/missing",url+"/upgrade"]);
         var pack=new Download(new FileInfo(zip).Length,Engine.Digest(zip),[url+"/pack"]);
-        var release=new Release(9,DateTimeOffset.UtcNow.AddHours(1),"0.3.0",installer,[new Resource("stable","测试资源",pack)]);
+        var release=new Release(9,DateTimeOffset.UtcNow.AddHours(1),"0.3.1",installer,[new Resource("stable","测试资源",pack)]);
         Envelope Box(Release r)
         {
             var payload=JsonSerializer.SerializeToUtf8Bytes(r,Engine.Json);
@@ -35,7 +35,7 @@ static class HttpsChecks
         }
         int missing=0,partial=0,feeds=0,active=0,peak=0,resumed=0;
         app.MapGet("/broken",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release) with {Payload="e30="});});
-        app.MapGet("/stale",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release with {Revision=8,Version="0.2.1"}));});
+        app.MapGet("/stale",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release with {Revision=8,Version="0.3.0"}));});
         app.MapGet("/fresh",()=>{
             Interlocked.Increment(ref feeds);
             return Results.Json(new {name="stable.json",encoding="base64",content=Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(Box(release),Engine.Json))});
@@ -73,7 +73,7 @@ static class HttpsChecks
             var delivery=new Delivery(client,Console.WriteLine);
             var config=new Channels(sign.ExportSubjectPublicKeyInfoPem(),new(){["A"]=url+"/stale",["B"]=url+"/broken",["C"]=url+"/fresh"});
             var latest=await delivery.Check(config,Path.Combine(folder,"feed.json"),default);
-            if(latest.Revision!=9||feeds!=3||Version.Parse(latest.Version)<=new Version(0,2,1))throw new Exception("更新清单测试失败");
+            if(latest.Revision!=9||feeds!=3||Version.Parse(latest.Version)<=new Version(0,3,0))throw new Exception("更新清单测试失败");
             Console.WriteLine("通过 · HTTPS 三源并发，拒绝损坏签名、选择新版本 "+latest.Version);
             string dest=Path.Combine(folder,Path.GetFileName(msi));
             await delivery.Fetch(latest.Installer,dest,(_,_)=>{},default);
@@ -90,7 +90,11 @@ static class HttpsChecks
             long cut=Directory.GetFiles(folder,"resource.zip.range.*").Sum(x=>new FileInfo(x).Length);
             if(cut<=0||File.Exists(target))throw new IOException("暂停失败");
             for(int n=0;n<100&&Volatile.Read(ref active)>0;n++)await Task.Delay(20);
-            await delivery.Fetch(pack,target,(_,_)=>{},default);
+            var samples=new List<long>();
+            await delivery.Fetch(pack,target,(n,_)=>samples.Add(n),default);
+            if(samples[0]!=cut||samples[^1]!=pack.Bytes||samples.Any(n=>n<0||n>pack.Bytes)||!samples.SequenceEqual(samples.Order()))
+                throw new Exception("并行续传进度异常");
+            Console.WriteLine("通过 · 恢复断点准确，进度不倒退、不越界");
             if(Engine.Digest(target)!=pack.Hash || partial<1||resumed==0||peak<2||peak>4)throw new IOException($"续传失败 {partial}，续段 {resumed}，峰值 {peak}，断点 {cut}");
             Console.WriteLine("通过 · 峰值 "+peak+" 路并行，HTTPS 下载中断 "+cut+" 字节，Range 续传至 "+pack.Bytes+" 字节，整包校验成功");
         }

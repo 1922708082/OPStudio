@@ -6,11 +6,17 @@ sealed partial class Shell
     readonly CancellationTokenSource closing=new();
     readonly SemaphoreSlim feedLock=new(1);
     bool startedCheck;
+    string? checkedAt;
     bool Newer(Release r)=>Version.Parse(r.Version)>Version.Parse(VersionText);
     async Task<Release> ReadCloud(CancellationToken token)
     {
         await feedLock.WaitAsync(token);
-        try{return await delivery.Check(channels,FeedPath,token);}
+        try
+        {
+            var current=await delivery.Check(channels,FeedPath,token);
+            checkedAt=DateTime.Now.ToString("MM-dd HH:mm");
+            return current;
+        }
         finally{feedLock.Release();}
     }
     async Task StartupCheck()
@@ -27,13 +33,13 @@ sealed partial class Shell
             if(release!=null&&release.Revision>data.Revision)return;
             ApplyRelease(data);
             // 不重画正在编辑的游戏配置，不关闭用户打开的对话框。
-            Send(new {cloud=true,latest=data.Version,upgrade=Newer(data),notes=data.Notes,
+            Send(new {cloud=true,checkedAt,latest=data.Version,upgrade=Newer(data),notes=data.Notes,
                 installerBytes=data.Installer.Bytes,packs=PackState()});
         }
         catch(OperationCanceledException) when(token.IsCancellationRequested){}
-        catch(Exception) {if(!token.IsCancellationRequested)Log("自动检查暂不可用，可在资源页重试。");}
+        catch(Exception) {if(!token.IsCancellationRequested)Log("自动检查暂不可用，可在设置中重试。");}
     }
-    object PackState()=>assets.Select(a=>new {id=a.Id,title=a.Title,bytes=a.Bytes,ready=File.Exists(engine.Zip(a)),
+    object PackState()=>assets.Select(a=>new {id=a.Id,title=a.Title,hash=a.Hash,bytes=a.Bytes,ready=File.Exists(engine.Zip(a)),
         online=release?.Resources.Any(r=>r.Id==a.Id)==true}).ToArray();
     async Task DownloadAsset(string id,CancellationToken ct)
     {
