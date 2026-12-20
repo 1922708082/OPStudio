@@ -47,7 +47,7 @@
         <div class="brand-text">
           <strong>OP工作台</strong>
           <span class="brand-biz" id="businessBadge" hidden>BUSINESS</span>
-          <em id="appVersion">v0.3.1 Beta</em>
+          <em id="appVersion">v0.3.2</em>
         </div>
       </div>
 
@@ -352,9 +352,10 @@ function resources(){
 }
 function busyDialog(state){
  waiting=true;
- D.innerHTML='<h2>正在处理，请稍候</h2>'+(state.downloading?
+ D.innerHTML='<h2>'+(state.checking?'正在检查更新':state.downloading?'正在准备下载':'正在处理，请稍候')+'</h2>'+(state.downloading?
  '<div class="transfer"><div class="between"><b id="percent">准备下载</b><small id="rate"></small></div><div id="track" role="progressbar" aria-label="文件下载" aria-valuemin="0" aria-valuemax="100"><div></div></div><div id="progressText" aria-live="polite"></div></div>':
  '<progress id="wait" max="100"></progress>')+(state.canCancel?'<div class="actions flex">'+btn(state.downloading?'暂停下载':'取消',"send('cancel')")+'</div>':'');
+ if(state.checking)D.querySelector('h2').insertAdjacentHTML('afterend','<p>正在核对三个发布平台的版本信息…</p>');
  if(!D.open)D.showModal()
 }
 function downloadProgress(s){
@@ -375,9 +376,16 @@ function updatePrompt(){
  if(!model.upgrade)return;
  pendingUpdate=false;
  notified=model.latest;
- const actions='<div class="actions flex">'+btn('稍后提醒','D.close()')+btn('更新并重启',"postWorkbench('update',{version:model.latest})",'primary','download')+'</div>';
+ const actions='<div class="actions flex">'+btn('稍后提醒','D.close()')+btn('下载并重启',"postWorkbench('update',{version:model.latest})",'primary','download')+'</div>';
  D.innerHTML='<div id="upgrade"><div class="flex"><img width="46" height="46" src="https://art.op.invalid/brand.png" alt=""><div><h2>发现新版 OP工作台</h2><small>v'+esc(model.version)+' → v'+esc(model.latest)+'　·　'+size(model.installerBytes)+'</small></div></div><div class="release-notes">'+releaseNotes(model.notes)+'</div><small>确认后自动下载、校验并安装。游戏库、备份和设置会保留。</small>'+actions+'</div>';
  if(!D.open)D.showModal()
+}
+function updateResult(notice){
+ if(notice==='current'){
+  popup('已是最新版本','<p>当前版本 v'+esc(model.version)+'　·　云端版本 v'+esc(model.latest)+'</p><p>没有更高版本，无需下载安装包。</p>')
+ }else if(notice==='paused'){
+  popup('已暂停更新','<p>已保留下载进度，可继续下载 v'+esc(model.latest)+'，校验后自动安装并重启。</p>',btn('继续下载',"postWorkbench('update',{version:model.latest})",'primary','download'))
+ }
 }
 function notifyUpdate(){
  if(!pendingUpdate||waiting||D.open||!model.upgrade||menu)return;
@@ -422,6 +430,11 @@ function extraPage(){
  return settingsPage()
 }
 const historyItems=[
+ {v:'0.3.2',date:'2026-12-20',label:'正式版',items:[
+  ['优化','检查更新时显示当前版本和云端版本，已是最新时说明无需下载。'],
+  ['优化','确认前显示下载大小，暂停后可直接继续更新。'],
+  ['新增','日志记录版本检查、下载确认、校验和启动安装程序的结果。']
+ ]},
  {v:'0.3.1',date:'2026-12-20',label:'测试版',items:[
   ['新增','在首页管理显卡显示名，支持备份和恢复 NVIDIA 驱动原名。'],
   ['新增','独立安装器支持自选目录、桌面快捷方式和安装后启动。'],
@@ -467,9 +480,9 @@ function reviewGpu(i,j){
 }
 
 function settingsPage(){
- const info=model.upgrade?'可更新至 v'+esc(model.latest):model.latest?'已是最新版本':'启动时自动检查';
- return '<section id="software" class="card panel"><div class="between"><div class="flex version-header"><img width="52" height="52" alt="" src="https://art.op.invalid/brand.png"><div><h2>软件更新</h2><small>OP工作台 v'+esc(model.version)+' · 测试版　/　Windows x64</small></div></div><div class="flex">'+
- btn('检查更新',"send('check')",'','undo')+(model.upgrade?btn('立即更新','updatePrompt()','primary','download'):'')+'</div></div>'+
+ const info=model.upgrade?'可更新至 v'+esc(model.latest):model.checkedAt?'已是最新版本':'启动时自动检查';
+ return '<section id="software" class="card panel"><div class="between"><div class="flex version-header"><img width="52" height="52" alt="" src="https://art.op.invalid/brand.png"><div><h2>软件更新</h2><small>OP工作台 v'+esc(model.version)+' · 正式版　/　Windows x64</small></div></div><div class="flex">'+
+ btn('检查更新',"send('check')",'','undo')+(model.upgrade?btn('更新至 v'+esc(model.latest),'updatePrompt()','primary','download'):'')+'</div></div>'+
  '<div class="feed-status"><span>'+icon(model.upgrade?'download':'shield')+info+'</span><small>'+(model.checkedAt?'上次检查 '+esc(model.checkedAt):'确认后自动下载、安装并重启')+'</small></div></section>'+
  '<section class="card panel" id="changelog"><h2>更新日志</h2>'+changeLog()+'</section>'+
  '<section class="card panel about"><details><summary>关于 OP工作台'+icon('chevron')+'</summary><p class="desc">用于管理、备份与还原 OptiScaler 游戏组件。游戏库、设置和备份保存在本机。更新只请求版本清单与所选文件。</p><p class="desc">自有源码采用 MPL-2.0。感谢原版 OP 安装控制台作者、大大大怪将军及社区贡献者。</p></details></section>'
@@ -554,7 +567,7 @@ chrome.webview.addEventListener('message',e=>{
  }else if(state.progress!=null){downloadProgress(state)}
  else{waiting=false;D.close();model=state;pack=model.games[model.selected]?.pack??pack;if(!loaded){loaded=true;page=state.initial||0;theme(state.theme)}render();if(scanPending){scanPending=false;scanResults()}
  else if(state.notice==='update')updatePrompt();
- else if(state.notice==='current')popup('已是最新版本','<p>当前使用 OP工作台 '+esc(model.version)+'。</p>');
+ else if(state.notice==='current'||state.notice==='paused')updateResult(state.notice);
  else notifyUpdate()}
 });
 theme(0);send('ready')

@@ -1,4 +1,4 @@
-# OP工作台 0.3.1 测试版
+# OP工作台 0.3.2 正式版
 
 Windows x64 游戏组件管理工具，使用 .NET 10、Windows Forms 和 WebView2。安装包仅包含工作台和运行所需的依赖。资源包、账户令牌、发布私钥和原版 EXE 都不会随应用分发。
 
@@ -6,13 +6,19 @@ Windows x64 游戏组件管理工具，使用 .NET 10、Windows Forms 和 WebVie
 
 [GitHub](https://github.com/1922708082/OPStudio/releases) · [Gitee](https://gitee.com/muya0/OPStudio/releases) · [GitCode](https://gitcode.com/m0_60328862/OPStudio/releases)
 
+## 从 0.3.1 升级
+
+在「设置」点击「检查更新」。弹窗显示 0.3.2 后，点击「更新并重启」才会下载安装包。已经打开工作台时也可以手动检查。若自动更新未能完成，可关闭工作台，使用发行页的 Setup EXE 升级。
+
+从 0.3.2 起，检查时会显示版本信息。版本相同时不重复下载。确认更新后可暂停并继续下载。可在「日志」查看检查结果、确认下载、校验和启动安装程序的记录。
+
 ## 从 0.3.0 升级
 
-部分 WebView2 版本下，0.3.0 的「更新并重启」按钮点击后没有反应。请关闭旧版，从上方任一发行页下载 0.3.1 的 Setup EXE，运行后选择「立即升级」。无需卸载旧版。MSI 用于客户端自动更新。0.3.1 已修复该按钮和配置下载等操作的兼容问题。
+部分 WebView2 版本下，0.3.0 的「更新并重启」按钮点击后没有反应。请关闭旧版，从上方任一发行页下载 0.3.2 的 Setup EXE，运行后选择「立即升级」。无需卸载旧版。MSI 用于客户端自动更新。0.3.1 已修复该按钮和配置下载等操作的兼容问题。
 
 ## 开始使用
 
-1. 退出工作台并双击发行页的 `OPStudio-0.3.1-Setup-x64.exe`。选择安装目录和是否创建桌面快捷方式，点击「立即安装」或「立即升级」。默认安装在当前用户的 %LOCALAPPDATA%\Programs\OP工作台。需要 Microsoft Edge WebView2 Runtime。
+1. 退出工作台并双击发行页的 `OPStudio-0.3.2-Setup-x64.exe`。选择安装目录和是否创建桌面快捷方式，点击「立即安装」或「立即升级」。默认安装在当前用户的 %LOCALAPPDATA%\Programs\OP工作台。需要 Microsoft Edge WebView2 Runtime。
 2. 在「资源」中下载正式版、Master 加强版或两档 FSR4Lite 配置。下载器最多四路并行，支持自动换源、断点续传、签名分片与整包校验。缓存可以离线使用。点击「移除」并确认后只删除下载包，保留游戏内文件和备份。加强版解包后约 2 GB，需另留缓存和备份空间。
 3. 首页点「扫描游戏」扫描所有就绪的本地固定盘。右侧箭头支持指定磁盘或目录。候选项需勾选确认，未识别时可以手动添加或批量粘贴 EXE 路径。游戏图标来自本机可执行文件，读取失败显示名称缩写。多盘最多三路并行，跳过系统、依赖、重解析点与不可读目录。
 4. 选中游戏与资源，关闭游戏，先查看部署清单，再确认安装。备份以游戏目录区分。支持安装全部、还原全部和按游戏管理。批量操作可在两款游戏之间取消。避免对有反作弊限制的游戏使用。
@@ -33,7 +39,7 @@ Windows x64 游戏组件管理工具，使用 .NET 10、Windows Forms 和 WebVie
 
 ## 构建
 
-Windows x64、PowerShell 7.4+、.NET 10 SDK、Microsoft.Web.WebView2 1.0.3719.77 、.NET Framework 4.8（用于 WPF 安装向导）和 WiX Toolset SDK 6.0.2。打包脚本从 NuGet 全局缓存读取 WiX，可先通过 NuGet 将对应的 WixToolset.Sdk 包还原至缓存。已随项目附上图标，重新生成可运行 packaging/Icon.ps1。
+Windows x64、PowerShell 7.4+、.NET 10 SDK、Microsoft.Web.WebView2 1.0.3719.77、.NET Framework 4.8（用于 WPF 安装向导）和 WiX Toolset SDK 6.0.2。打包脚本从 NuGet 全局缓存读取 WiX，可先通过 NuGet 将对应的 WixToolset.Sdk 包还原至缓存。已随项目附上图标，重新生成可运行 packaging/Icon.ps1。
 
 从项目根目录运行以下命令。测试使用临时文件夹，最后一个可选参数用于验证正式版、加强版与两份 FSR4Lite ZIP，并在隔离目录测试部署与还原。
 
@@ -44,7 +50,7 @@ dotnet run --project tests
 # dotnet run --project tests -- "D:\本地资源包"
 ./packaging/Build.ps1 -OutputDir release
 # 以下为可选本机 HTTPS 测试，最后一个参数请指定新的空目录
-# dotnet run --project tests -- --https "release/OP工作台-0.3.1-x64.msi" "D:\本地资源包\payload.zip" "release/https-test"
+# dotnet run --project tests -- --https "release/OP工作台-0.3.2-x64.msi" "D:\本地资源包\payload.zip" "release/https-test"
 ```
 
 打包使用自包含、压缩单文件，包含 .NET 和 WebView2 加载器，不包含浏览器运行时。MSI 携带第三方说明。更新时保持 Setup.wxs 的 UpgradeCode 不变，提高项目版本号、界面版本及 Program.cs 中的版本后重新构建。

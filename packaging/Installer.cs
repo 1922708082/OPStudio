@@ -136,7 +136,7 @@ class Installer
             using(var src=Data("logo")){brand.StreamSource=src;brand.EndInit();}
             window.Icon=brand;Find<Image>("Logo").Source=brand;
             using(var reader=new StreamReader(Data("version")))version=reader.ReadToEnd().Trim();
-            Label("VersionLabel").Text="v"+version+"   Beta";
+            Label("VersionLabel").Text="v"+version+"   正式版";
             previous=(Value("InstallDir")??"").TrimEnd('\\');
             Find<TextBox>("Folder").Text=previous.Length>0?previous:Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","OP工作台");
             Find<CheckBox>("Desktop").IsChecked=Value("Desktop")==null||Value("Desktop")=="1";

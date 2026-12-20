@@ -133,12 +133,17 @@ sealed partial class Shell
             await Check("移除前确认","D.innerText.includes('保留')&&D.innerText.includes('重新下载')");
             await Js("D.close()");
         }
-        await Js("window.beforeCloud={...model};cloud({latest:'0.3.2',upgrade:true,notes:'测试版本，验证自动更新通知与确认流程。',installerBytes:46129152,packs:model.packs})");
+        await Js("model.latest=model.version;updateResult('current')");
+        await Check("同版检查解释无需下载","D.open&&D.innerText.includes('无需下载')&&D.innerText.includes('云端版本')&&!D.querySelector('.primary')");
+        await Js("D.close();model.latest='0.3.3';updateResult('paused')");
+        await Check("暂停后可继续下载正确版本","(()=>{const m=probeButton('.primary');return m.action==='update'&&m.version==='0.3.3'})()");
+        await Js("D.close();model.latest=model.version");
+        await Js("window.beforeCloud={...model};cloud({latest:'0.3.3',upgrade:true,notes:'测试版本，验证自动更新通知与确认流程。',installerBytes:46129152,packs:model.packs})");
         await Task.Delay(480);
-        await Check("更新弹窗和稍后提醒","D.open&&!!D.querySelector('#upgrade')&&D.innerText.includes('更新并重启')");
+        await Check("更新弹窗和稍后提醒","D.open&&!!D.querySelector('#upgrade')&&D.innerText.includes('下载并重启')");
         await Shot("05-update");
-        await Check("更新并重启按钮分派到目标版本","(()=>{const m=probeButton('#upgrade .primary');return m.action==='update'&&m.version==='0.3.2'&&!window.err})()");
-        await Js("D.querySelector('button').click();cloud({latest:'0.3.2',upgrade:true,installerBytes:46129152,packs:model.packs})");
+        await Check("更新并重启按钮分派到目标版本","(()=>{const m=probeButton('#upgrade .primary');return m.action==='update'&&m.version==='0.3.3'&&!window.err})()");
+        await Js("D.querySelector('button').click();cloud({latest:'0.3.3',upgrade:true,installerBytes:46129152,packs:model.packs})");
         await Check("本次启动不重复打扰","!D.open");
         await Js("model=window.beforeCloud;theme(0)");
         foreach(int width in new[]{1200,980,830})

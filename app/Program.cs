@@ -44,7 +44,7 @@ static class Program
 }
 sealed partial class Shell : Form
 {
-    const string VersionText="0.3.1";
+    const string VersionText="0.3.2";
     static readonly string[] Args=Environment.GetCommandLineArgs();
     public static readonly bool Test=Args.Contains("--ui-test");
     public static readonly string Home=Path.GetFullPath(Commands.Get(Args,"--backup-dir")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OPStudio","Data"));
@@ -74,7 +74,7 @@ sealed partial class Shell : Form
     public Shell()
     {
         ConfigureWindow();
-        Text="OP工作台   ·   安装控制台   /   0.3.1 测试版";
+        Text="OP工作台   ·   安装控制台   /   0.3.2 正式版";
         Icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -231,7 +231,7 @@ sealed partial class Shell : Form
             var pack=assets[request.TryGetProperty("pack",out var packProp)?packProp.GetInt32():0];
             var game=games.ElementAtOrDefault(selected);
             if(action is not ("ready" or "pick" or "choose" or "backup"))
-                Send(new {busy=true,downloading=action is "get" or "update",canCancel=action is "get" or "check" or "update" or "installAll" or "restoreAll" or "scan"});
+                Send(new {busy=true,checking=action=="check",downloading=action is "get" or "update",canCancel=action is "get" or "check" or "update" or "installAll" or "restoreAll" or "scan"});
             void SelectPack(Asset item)
             {
                 if(game==null || engine.Status(game.Exe)!=null)return;
@@ -271,7 +271,7 @@ sealed partial class Shell : Form
                     Send(new {preview});return;
                 case "check":
                     ApplyRelease(await ReadCloud(ct));
-                    Log("已验证发布清单，最新版本 "+release!.Version);
+                    Log("手动检查 · 当前 "+VersionText+"，云端 "+release!.Version+(Newer(release)?"，等待确认下载":"，无需下载"));
                     notice=Newer(release)?"update":"current";
                     break;
                 case "gpuAlias":await ChangeName(request);break;
@@ -292,6 +292,11 @@ sealed partial class Shell : Form
                     break;
                 default:await Extra(action,request,game,pack,ct);break;
             }
+        }
+        catch(OperationCanceledException) when(action=="update" && ct.IsCancellationRequested)
+        {
+            Log("已暂停工作台更新，保留可续传的下载数据。");
+            notice="paused";
         }
         catch(OperationCanceledException){Log("已取消或连接超时，未完成的下载可继续。");}
         catch(Exception e){Log(e.Message);if(Test){File.WriteAllText(Path.Combine(Home,"failure.txt"),e.ToString());return;}MessageBox.Show(this,e.Message,"OP工作台",MessageBoxButtons.OK,MessageBoxIcon.Information);}

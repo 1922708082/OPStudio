@@ -32,6 +32,7 @@ sealed partial class Shell
             token.ThrowIfCancellationRequested();
             if(release!=null&&release.Revision>data.Revision)return;
             ApplyRelease(data);
+            Log("启动检查 · 当前 "+VersionText+"，云端 "+data.Version+(Newer(data)?"，等待确认下载":"，无需下载"));
             // 不重画正在编辑的游戏配置，不关闭用户打开的对话框。
             Send(new {cloud=true,checkedAt,latest=data.Version,upgrade=Newer(data),notes=data.Notes,
                 installerBytes=data.Installer.Bytes,packs=PackState()});
@@ -59,17 +60,20 @@ sealed partial class Shell
         if(!Newer(next)){Log("当前已是最新版本");return;}
         if(requested!=next.Version)throw new IOException("版本信息已变化，请重新确认更新。");
         string path=Path.Combine(engine.Cache,"OPStudio-"+next.Version+"-"+next.Installer.Hash+".msi");
+        Log("已确认更新 "+VersionText+" → "+next.Version+"，准备下载或复用已校验的安装包");
         Send(new {stage="正在下载 OP工作台 "+next.Version});
         await Fetch(next.Installer,path,ct);
         ct.ThrowIfCancellationRequested();
         if(next.Expires<=DateTimeOffset.UtcNow||Engine.Digest(path)!=next.Installer.Hash)
             throw new IOException("更新校验失败，请重新检查版本。");
-        Log("更新已校验，正在安装 "+next.Version);
+        Log("更新包校验通过 · "+next.Version+" · "+next.Installer.Bytes+" 字节");
+        Send(new {stage="校验通过，正在启动安装程序"});
         if(Test)throw new InvalidOperationException("界面检查不启动安装程序。");
         var setup=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe")){UseShellExecute=false};
         foreach(string arg in new[]{"/i",path,"/passive","/norestart","LAUNCHAPP=1","/L*v",Path.Combine(Home,"update.log")})
             setup.ArgumentList.Add(arg);
         using var process=Process.Start(setup)??throw new IOException("无法启动 Windows 安装程序。");
+        Log("已启动 Windows Installer · "+next.Version);
         BeginInvoke(Close);
     }
 }

@@ -27,7 +27,7 @@ static class HttpsChecks
         string url="https://local.op.invalid";
         var installer=new Download(new FileInfo(msi).Length,Engine.Digest(msi),[url+"/missing",url+"/upgrade"]);
         var pack=new Download(new FileInfo(zip).Length,Engine.Digest(zip),[url+"/pack"]);
-        var release=new Release(9,DateTimeOffset.UtcNow.AddHours(1),"0.3.1",installer,[new Resource("stable","测试资源",pack)]);
+        var release=new Release(9,DateTimeOffset.UtcNow.AddHours(1),"0.3.2",installer,[new Resource("stable","测试资源",pack)]);
         Envelope Box(Release r)
         {
             var payload=JsonSerializer.SerializeToUtf8Bytes(r,Engine.Json);
@@ -35,7 +35,7 @@ static class HttpsChecks
         }
         int missing=0,partial=0,feeds=0,active=0,peak=0,resumed=0;
         app.MapGet("/broken",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release) with {Payload="e30="});});
-        app.MapGet("/stale",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release with {Revision=8,Version="0.3.0"}));});
+        app.MapGet("/stale",()=>{Interlocked.Increment(ref feeds);return Results.Json(Box(release with {Revision=8,Version="0.3.1"}));});
         app.MapGet("/fresh",()=>{
             Interlocked.Increment(ref feeds);
             return Results.Json(new {name="stable.json",encoding="base64",content=Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(Box(release),Engine.Json))});
@@ -73,7 +73,7 @@ static class HttpsChecks
             var delivery=new Delivery(client,Console.WriteLine);
             var config=new Channels(sign.ExportSubjectPublicKeyInfoPem(),new(){["A"]=url+"/stale",["B"]=url+"/broken",["C"]=url+"/fresh"});
             var latest=await delivery.Check(config,Path.Combine(folder,"feed.json"),default);
-            if(latest.Revision!=9||feeds!=3||Version.Parse(latest.Version)<=new Version(0,3,0))throw new Exception("更新清单测试失败");
+            if(latest.Revision!=9||feeds!=3||Version.Parse(latest.Version)!=new Version(0,3,2))throw new Exception("更新清单测试失败");
             Console.WriteLine("通过 · HTTPS 三源并发，拒绝损坏签名、选择新版本 "+latest.Version);
             string dest=Path.Combine(folder,Path.GetFileName(msi));
             await delivery.Fetch(latest.Installer,dest,(_,_)=>{},default);
