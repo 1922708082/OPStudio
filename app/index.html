@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>OP工作台</title><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: https://art.op.invalid">
+
+<style>/*APP_STYLE*/</style>
+</head>
+<body>
+
+<div class="bg-layer" id="bgLayer"></div>
+
+<!-- ============================ 启动过渡 ============================ -->
+<div class="boot" id="boot">
+  <div class="boot-card">
+    <div class="boot-mark">
+      <div class="boot-logo">
+        <img src="https://art.op.invalid/brand.png" width="52" alt="">
+      </div>
+      <div class="boot-ring"></div>
+      <div class="boot-ring boot-ring-outer"></div>
+    </div>
+    <div class="boot-text">OP工作台</div>
+    <div class="boot-kicker">GAME WORKBENCH</div>
+    <div class="boot-sub" id="bootSub">正在读取游戏库…</div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <!-- 8 向无边框边缘缩放热区 -->
+  <div class="win-edge n" data-resize="n"></div>
+  <div class="win-edge s" data-resize="s"></div>
+  <div class="win-edge w" data-resize="w"></div>
+  <div class="win-edge e" data-resize="e"></div>
+  <div class="win-edge nw" data-resize="nw"></div>
+  <div class="win-edge ne" data-resize="ne"></div>
+  <div class="win-edge sw" data-resize="sw"></div>
+  <div class="win-edge se" data-resize="se"></div>
+
+  <!-- 顶部自带无边框指令栏（支持拖动与窗口控制） -->
+  <header class="deck-top" id="titleBar">
+    <div class="deck-left">
+      <div class="brand">
+        <div class="brand-mark"><img class="logo" src="https://art.op.invalid/brand.png" alt=""></div>
+        <div class="brand-text">
+          <strong>OP工作台</strong>
+          <span class="brand-biz" id="businessBadge" hidden>BUSINESS</span>
+          <em id="appVersion">v0.3.0</em>
+        </div>
+      </div>
+
+    </div>
+
+    <nav class="nav" id="nav" aria-label="主导航">
+      <div class="nav-indicator" id="navIndicator" aria-hidden="true"></div>
+      </nav>
+
+    <div class="top-actions">
+      <div class="themes"></div><button class="btn ghost small icon-only" id="btnRefresh" onclick="send(&quot;refresh&quot;)" title="刷新数据">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M17.6 6.4A8 8 0 1 0 20 12h-2.2a5.8 5.8 0 1 1-1.7-4.1L13 11h7V4z"/></svg>
+      </button>
+      
+      <span class="win-sep" aria-hidden="true"></span>
+      <div class="win-controls windows">
+        <button class="win-btn" id="btnWinMin" type="button" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 12 12"><path d="M2 6.5h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="win-btn" id="btnWinMax" type="button" title="最大化 / 还原" aria-label="最大化">
+          <svg viewBox="0 0 12 12"><rect x="2.3" y="2.3" width="7.4" height="7.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.15"/></svg>
+        </button>
+        <button class="win-btn close" id="btnWinClose" type="button" title="关闭窗口" aria-label="关闭">
+          <svg viewBox="0 0 12 12"><path d="M2.6 2.6 9.4 9.4M9.4 2.6 2.6 9.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 中央 Bento 画布 -->
+  <main class="main">
+    <div class="scroll" id="scroll">
+      <div class="canvas-wrap">
+
+        <!-- 页面上下文标题栏 + 顶部遥测条 -->
+        <div class="page-bar">
+          <div class="page-bar-title">
+            <h1 id="pageTitle">游戏库</h1>
+            <div id="summary"></div>
+          </div>
+          <div class="flex" id="homeTools"></div>
+        </div>
+        <section class="page"></section>
+      </div>
+    </div>
+  </main>
+  <footer></footer>
+</div>
+<dialog></dialog>
+<script>
+
+const $=s=>document.querySelector(s), D=$('dialog');
+const icons={check:'M5 12l4 4L20 5',disk:'M3 15h18v5H3zM3 15l3-10h12l3 10m-5 2.5h1',skip:'M4 12h16M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',file:'M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h5',chevron:'m6 9 6 6 6-6',
+ scan:'M3 9V4h5M16 4h5v5M3 15v5h5m8 0h5v-5M4 12h16',
+ minus:'M5 12h14',max:'M5 5h14v14H5z',restore:'M8 8h11v11H8zM5 15V5h10',close:'M5 5l14 14m0-14L5 19',
+ library:'M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z',
+ box:'m3 7 9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
+ undo:'M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l4 2',
+ log:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+ plus:'M12 4v16M4 12h16',moon:'M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z',
+ sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+ folder:'M3 5h7l2 2h9v12H3z',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6',
+ eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ tune:'M4 8h6m4 0h6M4 16h10m4 0h2M10 6h4v4h-4zM14 14h4v4h-4z',
+ arrow:'M5 12h14m-6-6 6 6-6 6'};
+const icon=n=>'<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[n]+'"/></svg>';
+const pages=['游戏库','资源与更新','备份与还原','操作记录','使用说明','设置与关于'], nav=['library','box','undo','log','eye','tune'];
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const btn=(text,click,kind='',i='')=>'<button class="btn '+kind+'" onclick="'+click+'">'+(i?icon(i):'')+text+'</button>';
+let page=0,pack=0,model,waiting=false;
+function win(op){chrome.webview.postMessage({action:'window',op:String(op)})}
+function frame(){
+ const head=$('header');
+ $('.windows').querySelectorAll('button').forEach((el,i)=>el.onclick=()=>win(['min','max','close'][i]));
+ document.querySelectorAll('.windows button').forEach((b,i)=>{b.title=['最小化','最大化','关闭'][i];b.setAttribute('aria-label',b.title)});
+ document.querySelectorAll('.nav-item').forEach((b,i)=>{b.title=pages[i];b.setAttribute('aria-label',pages[i])});
+ for(const el of [head]){
+  el.addEventListener('dblclick',e=>{if(!e.target.closest('button'))win('max')});
+  el.addEventListener('pointerdown',e=>{
+   if(e.button!==0||e.target.closest('button'))return;
+   const ox=e.clientX,oy=e.clientY;
+   const move=ev=>{
+    if(ev.buttons!==1){cancel();return}
+    if(Math.hypot(ev.clientX-ox,ev.clientY-oy)>4){cancel();win('drag')}
+   };
+   const cancel=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',cancel)};
+   window.addEventListener('pointermove',move);window.addEventListener('pointerup',cancel)
+  })
+ }
+ document.querySelectorAll('.win-edge').forEach(el=>el.onpointerdown=e=>{if(e.button===0){e.preventDefault();win(['','w','e','n','nw','ne','s','sw','se'].indexOf(el.dataset.resize))}});
+}
+function moveNavIndicator() {
+    const nav = $("#nav");
+    const ind = $("#navIndicator");
+    if (!nav || !ind) return;
+    const active = nav.querySelector(".nav-item.active");
+    if (!active) {
+      ind.classList.remove("ready");
+      return;
+    }
+    nav.classList.add("has-ind");
+    ind.style.transform = "translateX(" + active.offsetLeft + "px)";
+    ind.style.width = active.offsetWidth + "px";
+    ind.classList.add("ready");
+  }
+
+  function initCardSpotlight() {
+    let raf = 0;
+    let lastEvent = null;
+    document.addEventListener("pointermove", (e) => {
+      if(!enabled())return;lastEvent = e;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!lastEvent) return;
+        const card = lastEvent.target && lastEvent.target.closest ? lastEvent.target.closest(".card") : null;
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", (lastEvent.clientX - rect.left).toFixed(1) + "px");
+        card.style.setProperty("--my", (lastEvent.clientY - rect.top).toFixed(1) + "px");
+      });
+    }, { passive: true });
+    window.addEventListener("resize", () => requestAnimationFrame(moveNavIndicator), { passive: true });
+  }
+
+  
+initCardSpotlight();
+let chosen=new Set(),scanPending=false;
+function scanButton(){
+ return '<div class="scan-split">'+btn('扫描游戏',"startScan('all')",'primary','scan')+'<button aria-label="选择磁盘或文件夹" aria-haspopup="menu" aria-expanded="false" title="选择磁盘或文件夹" class="btn primary" onclick="selectRoot()">'+icon('chevron')+'</button></div>'
+}
+let menu=null,anchor=null;
+function hideMenu(){
+ if(!menu)return;
+ anchor?.setAttribute('aria-expanded','false');
+ menu.remove();menu=null;anchor=null;setTimeout(notifyUpdate,120)
+}
+function showMenu(origin,title,items,selected,action){
+ if(origin===anchor){hideMenu();return}
+ hideMenu();
+ anchor=origin;anchor.setAttribute('aria-expanded','true');
+ menu=document.createElement('div');menu.className='drop-menu';menu.setAttribute('role','menu');
+ const heading=document.createElement('div');heading.className='drop-title';heading.textContent=title;menu.append(heading);
+ items.forEach(([key,name,desc,glyph])=>{
+  const button=document.createElement('button');
+  button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(key===selected));
+  button.title=desc?name+' · '+desc:name;
+  button.innerHTML=icon(glyph)+'<span><b>'+esc(name)+'</b>'+(desc?'<small>'+esc(desc)+'</small>':'')+'</span>'+(key===selected?icon('check'):'');
+  button.onclick=()=>{hideMenu();origin.focus({preventScroll:true});action(key)};
+  menu.appendChild(button)
+ });
+ document.body.appendChild(menu);
+ const r=origin.getBoundingClientRect(),m=menu.getBoundingClientRect();
+ const above=innerHeight-r.bottom<m.height+16&&r.top>innerHeight-r.bottom;
+ menu.style.left=Math.max(12,Math.min(innerWidth-m.width-12,r.right-m.width))+'px';
+ menu.style.maxHeight=Math.max(100,(above?r.top:innerHeight-r.bottom)-18)+'px';
+ if(above)menu.style.bottom=(innerHeight-r.top+7)+'px';else menu.style.top=(r.bottom+7)+'px';
+ menu.style.transformOrigin=above?'bottom':'top';
+ (menu.querySelector('[aria-checked="true"]')||menu.querySelector('button')).focus({preventScroll:true})
+}
+document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!anchor.contains(e.target))hideMenu()},true);
+window.addEventListener('resize',hideMenu);
+$('#scroll').addEventListener('scroll',hideMenu);
+document.addEventListener('keydown',e=>{
+ if(!menu)return;
+ if(e.key==='Escape'||e.key==='Tab'){const el=anchor;hideMenu();el.focus();return}
+ if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+ e.preventDefault();const b=[...menu.querySelectorAll('button')],prev=b.indexOf(document.activeElement);
+ b[e.key==='Home'?0:e.key==='End'?b.length-1:(prev+b.length+(e.key==='ArrowUp'?-1:1))%b.length].focus()
+});
+function selectRoot(){
+ if(D.open)D.close();
+ const items=[['all','全部本地磁盘','同时扫描就绪的固定磁盘','scan'],...model.drives.map(p=>[p,'本地磁盘  '+p,'','disk']),['browse','指定文件夹…','仅扫描选定目录及其子目录','folder']];
+ showMenu($('.scan-split button:last-child'),'扫描范围',items,'all',startScan)
+}
+function scriptOptions(g){
+ const list=[['none','不运行','仅部署资源包文件','skip'],['auto','自动检测','识别包内安装脚本，执行前确认','scan'],...model.scripts.map(s=>[s,s.split(/[\\/]/).pop(),s.includes('/')?s.slice(0,s.lastIndexOf('/')):'包内脚本','file'])];
+ if(!list.some(o=>o[0]===g.script))list.push([g.script,g.script.split(/[\\/]/).pop(),g.script,'file']);
+ list.push(['external','选择外部脚本…','支持 BAT、CMD 或 EXE','folder']);return list
+}
+function scriptMenu(){
+ const g=model.games[model.selected];
+ showMenu($('#script'),'安装后脚本',scriptOptions(g),g.script,name=>{if(name!==g.script)command('script',{name,args:''})})
+}
+
+function startScan(root){
+ chosen.clear();scanPending=true;command('scan',{root})
+}
+function scanResults(){
+ const rows=model.candidates.map((c,i)=>'<label class="row"><input type="checkbox" data-id="'+i+'" onchange="checkGame('+i+',this.checked)"><span class="thumb" data-candidate="'+i+'">'+esc(c.name.slice(0,2))+'</span><span class="title"><b>'+esc(c.name)+'</b><small title="'+esc(c.exe)+'">'+esc(c.exe)+'</small></span><span class="tag">'+esc(c.reason)+'</span></label>').join('');
+ popup('发现 '+model.candidates.length+' 款待确认的游戏','<div class="list scans">'+(rows||'<p>没有发现新的游戏，可以重新选择文件夹或手动添加。</p>')+'</div>',rows?btn('全选 / 取消','selectAll()','link')+'<button id="chosen" class="btn primary" onclick="addChecked()" disabled>添加所选</button>':btn('更换范围','selectRoot()'));
+ lazyIcons(true)
+}
+const iconCache=new Map();
+let iconObserver,gameObserver;
+function lazyIcons(candidates){
+ const attr=candidates?'candidate':'game',names=candidates?model.candidates:model.games;
+ const obs=new IntersectionObserver(entries=>{
+  const ids=[];
+  entries.forEach(e=>{
+   if(!e.isIntersecting)return;
+   obs.unobserve(e.target);
+   const id=Number(e.target.dataset[attr]),name=names[id].exe;
+   const key=candidates?name:names[id].dir+'\\'+name;
+   e.target.dataset.cacheKey=key;
+   if(iconCache.has(key)){if(iconCache.get(key))e.target.innerHTML='<img alt="" src="'+iconCache.get(key)+'">'}
+   else ids.push(id)
+  });
+  while(ids.length)chrome.webview.postMessage({action:'icons',candidates,ids:ids.splice(0,24)})
+ },{rootMargin:'100px'});
+ if(candidates){iconObserver?.disconnect();iconObserver=obs}else{gameObserver?.disconnect();gameObserver=obs}
+ document.querySelectorAll('[data-'+attr+']').forEach(el=>obs.observe(el))
+}
+function updateSelection(){
+ if(!$('#chosen'))return;
+ $('#chosen').disabled=!chosen.size;
+ $('#chosen').textContent='添加所选'+(chosen.size?' · '+chosen.size:'')
+}
+function checkGame(i,checked){if(checked)chosen.add(i);else chosen.delete(i);updateSelection()}
+function selectAll(){
+ const all=chosen.size!==model.candidates.length;
+ document.querySelectorAll('.scans input').forEach(el=>{el.checked=all;checkGame(Number(el.dataset.id),all)})
+}
+function addChecked(){if(!chosen.size)return;command('addFound',{ids:[...chosen]});chosen.clear();page=0}
+
+
+function send(action,index=0){if(!waiting||action==='cancel')chrome.webview.postMessage({action,index,pack})}
+function go(i){page=i;render();$("#scroll").scrollTop=0}
+function choose(i){pack=i;render();if(model.games.length)send('choose')}
+function get(i){pack=i;send('get')}
+const minimal=matchMedia('(prefers-reduced-motion: reduce)');
+let fx, generation=0,lastPage=-1;
+function enabled(){return !minimal.matches}
+function syncMotion(){
+ document.documentElement.classList.toggle('still',!enabled());
+ if(!enabled()){
+  fx?.skipTransition();
+  document.getAnimations?.().forEach(a=>a.cancel());
+ }
+}
+function theme(index,origin){
+ const stamp=++generation;
+ const apply=()=>{
+  if(stamp!==generation)return;
+  setPalette(index);
+  syncMotion();
+  if(origin)remember();
+ };
+ if(fx)fx.skipTransition();
+ if(!origin||!enabled()||!document.startViewTransition||origin.classList.contains('active')){
+  apply();return;
+ }
+ const rect=origin.getBoundingClientRect(),cx=(rect.left+rect.right)/2,cy=(rect.top+rect.bottom)/2;
+ const farthest=Math.ceil(Math.hypot(Math.max(cx,innerWidth-cx),Math.max(cy,innerHeight-cy)))+2;
+ const mask=n=>'circle('+n+'px at '+cx+'px '+cy+'px)';
+ const transition=document.startViewTransition(apply);
+ fx=transition;
+ transition.ready.then(()=>{
+  if(generation===stamp)document.documentElement.animate(
+    [{clipPath:mask(0)},{clipPath:mask(farthest)}],
+    {pseudoElement:'::view-transition-new(root)',duration:530,easing:'cubic-bezier(.37,0,.13,1)'});
+ }).catch(()=>{});
+ transition.finished.finally(()=>{if(fx===transition)fx=null}).catch(()=>{});
+}
+function showMotion(){
+ if(lastPage===page)return;
+ const prev=lastPage;
+ lastPage=page;
+ if(!enabled())return;
+ const ease='cubic-bezier(.17,.84,.23,1)';
+ const slide=(node,y,duration,delay)=>node?.animate?.(
+  [{transform:'translateY('+y+'px) scale(.982)',opacity:.09},{transform:'translateY(0) scale(1)',opacity:1}],
+  {easing:ease,duration,delay,fill:'backwards'});
+ [...document.querySelectorAll('.page .panel')].forEach((el,k)=>slide(el,page>prev?14:-14,440,37*k));
+ slide($('h1'),6,310,0);
+}
+minimal.addEventListener('change',syncMotion);
+
+
+function appearance(){return {theme:['dark','light'].indexOf(document.body.dataset.theme)}}function remember(){chrome.webview.postMessage({action:'appearance',...appearance()})}let loaded=false;
+function setPalette(i){
+ const light=i===1;
+ document.documentElement.dataset.theme=document.body.dataset.theme=light?'light':'dark';document.body.classList.toggle('glass-mode',!light);
+ const label=light?'切换至深色':'切换至浅色';
+ $('.themes').innerHTML='<button class="btn ghost small icon-only" id="switchTheme" title="'+label+'" aria-label="'+label+'" onclick="theme('+(light?0:1)+',this)">'+icon(light?'moon':'sun')+'</button>';
+}
+function size(bytes){return bytes<1e6?Math.round(bytes/1e3)+' KB':bytes>=1e9?(bytes/1e9).toFixed(2)+' GB':(bytes/1e6).toFixed(1)+' MB'}
+function resources(){
+ const list=model.packs.map((a,i)=>'<div class="detail between"><div class="title"><b>'+esc(a.title)+'</b><small>'+size(a.bytes)+' · '+(a.ready?'已缓存，可离线使用':'云端资源')+'</small></div>'+
+ (a.ready?btn('选择此包','choose('+i+');go(0)','','box'):a.id.startsWith('local-')?'<small>本地文件缺失</small>':btn('下载','get('+i+')','primary','download'))+'</div>').join('');
+ const profiles=['默认档','关闭伪 DLSS5'].map((name,i)=>'<div class="detail between"><div class="title"><b>FSR4Lite · '+name+'</b><small>配置文件 · 36 KB</small></div>'+(model.profiles[i]?'<span class="tag">'+icon('check')+'已就绪</span>':btn('下载',"command('get',{id:'"+(i?'alt':'default')+"'})",'','download'))+'</div>').join('');
+ return '<section class="card panel"><div class="between"><h2>云端资源</h2><small>多线程下载 · 断点续传 · SHA-256 校验</small></div>'+list+profiles+'</section>'+
+ '<section class="card panel"><div class="between"><div class="title"><b>工作台更新</b><small>当前版本 '+esc(model.version)+(model.latest?'　最新版本 '+esc(model.latest):'　启动时自动检查')+'</small></div><div class="flex">'+btn('检查更新',"send('check')",'','undo')+(model.upgrade?btn('立即更新','updatePrompt()','primary','download'):'')+'</div></div><p class="note">GitHub · Gitee · GitCode　自动选择可用的已签名版本。</p></section>';
+}
+let pendingUpdate=false,notified='';
+function updatePrompt(){
+ if(!model.upgrade)return;
+ pendingUpdate=false;
+ notified=model.latest;
+ const actions='<div class="actions flex">'+btn('稍后提醒','D.close()')+btn('更新并重启',"command('update',{version:model.latest})",'primary','download')+'</div>';
+ D.innerHTML='<div id="upgrade"><div class="flex"><img width="46" height="46" src="https://art.op.invalid/brand.png" alt=""><div><h2>发现新版 OP工作台</h2><small>v'+esc(model.version)+' → v'+esc(model.latest)+'　·　'+size(model.installerBytes)+'</small></div></div><p class="release-notes">'+esc(model.notes||'本次更新包含体验优化与问题修复。')+'</p><small>确认后自动下载、校验并安装。游戏库、备份和设置会保留。</small>'+actions+'</div>';
+ if(!D.open)D.showModal()
+}
+function notifyUpdate(){
+ if(!pendingUpdate||waiting||D.open||!model.upgrade||menu)return;
+ updatePrompt()
+}
+D.addEventListener('close',()=>setTimeout(notifyUpdate,120));
+function cloud(state){
+ Object.assign(model,{latest:state.latest,upgrade:state.upgrade,notes:state.notes,installerBytes:state.installerBytes,packs:state.packs});
+ if(page===1&&!waiting&&!D.open)render();
+ pendingUpdate=state.upgrade&&notified!==state.latest;
+ notifyUpdate()
+}
+function downloadProgress(s){
+ const bar=$('#wait');
+ if(!bar)return;
+ bar.value=s.progress;
+ const info=$('#progressText');
+ if(info)info.textContent=s.progress+'%　'+size(s.current)+' / '+size(s.total)+(s.speed>0?'　'+size(s.speed)+'/s':'');
+ if(s.progress===100)D.querySelector('h2').textContent='正在校验文件…'
+}
+
+function command(action,data={}){if(!waiting)chrome.webview.postMessage({action,pack,...data})}
+function popup(title,content,actions=''){
+ D.innerHTML='<h2>'+title+'</h2>'+content+'<div class="actions flex">'+btn('关闭','D.close()')+actions+'</div>';
+ if(!D.open)D.showModal()
+}
+function paste(){
+ popup('批量添加游戏','<p>每行一个 EXE 完整路径，已添加的目录会自动跳过。</p><textarea rows="8" placeholder="D:\\Games\\Example\\Game.exe"></textarea>',btn('添加到游戏库', "command('paste',{text:D.querySelector('textarea').value})",'primary'));
+ D.querySelector('textarea').focus()
+}
+function manifest(p){
+ popup('替换预览','<p>共 '+p.count+' 个文件 · '+size(p.bytes)+'<br>将新增 '+(p.count-p.replace)+' 个，覆盖并备份 '+p.replace+' 个</p><div id="manifest"><b>需要备份</b><pre>'+esc(p.examples.join('\n')||'无')+'</pre><b>脚本</b><pre>'+esc(p.scripts.join('\n')||'无')+'</pre><b>全部文件</b><pre>'+esc(p.paths.join('\n'))+'</pre></div>',btn('下一步',"send('install')",'primary'))
+}
+function profileButtons(g){
+ return '<div class="spacer"></div><div class="between field"><strong>FSR4Lite</strong><span class="tag">'+(g.profile==='alt'?'关闭伪 DLSS5':g.profile?'默认档':'未启用')+'</span></div><div class="flex toolrow">'+
+ ['默认档','关闭伪 DLSS5','关闭'].map((label,i)=>'<button class="btn" '+((i<2?!model.profiles[i]:!g.profile)?'disabled':'')+' onclick="command(\'profile\',{mode:\''+['default','alt','off'][i]+'\'})">'+label+'</button>').join('')+'</div>'+
+ (model.profiles.every(Boolean)?'':'<p class="note">在资源页下载对应档位后即可启用。</p>')
+}
+function setupScript(g){
+ const o=scriptOptions(g).find(x=>x[0]===g.script);
+ return '<div class="field"><span>安装后脚本</span><button class="btn" id="script" aria-haspopup="menu" aria-expanded="false" onclick="scriptMenu()" title="'+esc(g.script)+'">'+icon(o[3])+'<span>'+esc(o[1])+'</span>'+icon('chevron')+'</button></div>'+
+ (g.script==='none'?'':'<div class="flex toolrow"><input id="args" placeholder="可选启动参数" value="'+esc(g.args)+'">'+btn('保存参数',"command('args',{args:document.getElementById('args').value})",'link')+'</div>'+(g.installed?btn('运行已选脚本',"send('run')",'link','arrow'):''))
+}
+function manage(i){
+ const g=model.games[i];
+ if(!g)return;
+ send('pick',i)
+}
+function extraPage(){
+ if(page===4)return '<section class="card panel"><h2>使用说明</h2><div class="detail"><b>1　下载资源</b><p class="desc">进入资源页，选择正式版或 Master 加强版。两个 FSR4Lite 档位可单独下载。下载中断后再次点击下载即可续传，校验完成后可离线使用。</p></div><div class="detail"><b>2　选择游戏</b><p class="desc">在首页直接扫描所有本地磁盘，或用箭头指定磁盘和文件夹。也可以手动选择实际游戏进程的 EXE。每个目录有独立资源包、脚本和备份。关闭游戏后查看替换预览，确认后再安装。在线游戏可能有反作弊限制，请勿擅自使用。</p></div><div class="detail"><b>3　脚本和档位</b><p class="desc">脚本默认关闭。可选自动检测、包内脚本或外部程序，运行前请核对路径。脚本可能改动其他文件，工具仅还原自己记录的路径。FSR4Lite 首次启用时备份原配置，默认档保留伪 DLSS5，另一档将其关闭。</p></div><div class="detail"><b>4　还原或迁移</b><p class="desc">还原时保留后续修改的文件，冲突会列在操作记录中。迁移前请先复制旧版备份，选择 OP安装控制台_备份 文件夹。迁移后避免同时用两版程序管理相同目录。</p></div></section>';
+ return '<section class="card panel"><h2>OP工作台</h2><p class="desc">版本 '+esc(model.version)+' · Windows x64<br>OptiScaler 组件管理、备份与还原。免费使用，无广告。</p><div class="detail">本地数据<p class="desc">游戏列表、设置、缓存与备份保存在本机。检查更新时仅请求发布清单和用户选择的文件。</p></div><div class="detail">致谢<p class="desc">感谢原版 OP 安装控制台作者、大大大怪将军及社区贡献者。独立重写版，兼容性取决于具体游戏与驱动。</p></div>'+btn('资源与更新','go(1)','','download')+'</section>'
+}
+function home(){
+ const g=model.games[model.selected],p=model.packs[pack];
+ const main=!g?btn('手动添加',"send('add')",'','plus'):g.installed?btn('还原原文件',"send('restore')",'primary','undo'):p.ready?btn('预览并安装',"send('preview')",'primary','eye'):btn('下载资源','get(pack)','primary','download');
+ $('#homeTools').innerHTML=g?scanButton()+main:main+scanButton();
+ const rows=model.games.map((x,i)=>btn('<span class="thumb" data-game="'+i+'">'+esc(x.name.slice(0,2).toUpperCase())+'</span><span class="title"><b>'+esc(x.name)+'</b><small>'+esc(x.installed?x.package:x.dir)+'</small></span><span class="tag '+(x.installed?'':'off')+'"><i class="dot"></i>'+(x.installed?(x.complete?(x.profile==='alt'?'F4L · N':x.profile?'F4L':'已部署'):'待还原'):'未安装')+'</span>',"manage("+i+")",'row '+(i===model.selected?'active':''))).join('');
+ const library='<section class="card panel"><div class="between"><h2 class="flex">我的游戏 <span class="count">'+model.games.length+'</span></h2><div class="flex">'+(g?btn('添加',"send('add')",'link','plus'):'')+'</div></div><div class="list">'+(rows||'<button class="emptyzone" onclick="paste()">'+icon('library')+'<b>批量添加</b><small>每行粘贴一个游戏 EXE 路径</small></button>')+'</div>'+
+ (g?'<div class="flex toolrow">'+btn('安装全部',"send('installAll')")+btn('还原全部',"send('restoreAll')")+btn('目录',"send('folder')",'link','folder')+btn('粘贴','paste()','link')+btn('刷新',"send('refresh')",'link')+(!g.installed?btn('移除',"send('remove')",'link'):'')+'</div>':'')+'</section>';
+ const options=model.packs.map((x,i)=>btn('<span class="radio"></span><span class="title"><b>'+esc(x.title)+'</b><small>'+(x.ready?(x.id.startsWith('local-')?'自定义 · 本地缓存':'本地已缓存'):'云端下载')+'</small></span><span class="size">'+size(x.bytes)+'</span>','choose('+i+')','choice '+(i===pack?'active':''))).join('');
+ const config='<section class="card panel"><div class="between"><h2 class="config-title">安装配置'+(g?'<span title="'+esc(g.dir)+'">'+esc(g.name)+'</span>':'')+'</h2>'+btn('云端资源','go(1)','link','download')+'</div>'+
+ (g?.installed?'<p class="desc">'+esc(g.package)+' · '+g.files+' 个文件 · '+g.replaced+' 个备份<br>'+esc(g.date)+'</p>'+btn('查看原件备份',"send('localBackup')",'link','folder')+profileButtons(g):'<div class="list">'+options+'</div>')+
+ (g?setupScript(g):'')+'<p class="note">'+(g?'请先退出游戏，仅运行可信脚本。':'可在云端资源页提前下载，多个游戏共用同一份缓存。')+'</p></section>';
+ return '<div class="grid">'+library+config+'</div>'
+}
+function render(){
+ hideMenu();
+ if(!model)return;
+ document.querySelectorAll('.nav-item').forEach((b,i)=>b.classList.toggle('active',page===i));
+ $('h1').textContent=pages[page];
+ $('#homeTools').replaceChildren();
+ $('#summary').textContent=page===0?(model.games.length?'共 '+model.games.length+' 款游戏　·　已安装 '+model.games.filter(g=>g.installed).length+' 款　·　已缓存 '+model.packs.filter(p=>p.ready).length+' 个资源包':'扫描本机游戏，或手动选择游戏主程序。'):['','管理本地资源和工作台版本','查看已部署的游戏和原始文件','最近 100 条本机操作','从下载到还原','版本与项目信息'][page];
+ requestAnimationFrame(moveNavIndicator);
+ $('#boot').classList.add('gone');
+ let html='';
+ if(page===0)html=home();
+ if(page===1)html=resources();
+ if(page===2)html='<section class="card panel"><div class="between"><h2>备份与还原</h2>'+btn('打开备份目录',"send('backup')",'link','folder')+'</div><p class="desc">只处理本工具记录的文件，保留后续改动。还原成功后，备份会归档在原目录中。</p>'+btn('迁移旧版备份',"send('migrate')",'','folder')+''+
+ (model.games.map((x,i)=>x.installed?'<div class="between detail"><div class="title"><b>'+esc(x.name)+'</b><small>'+esc(x.package)+' · '+x.files+' 个文件</small></div>'+btn('管理此游戏',"page=0;send('pick',"+i+")",'','arrow')+'</div>':'').join('')||'<p class="note">当前没有需要还原的游戏。</p>')+'</section>';
+ if(page===4||page===5)html=extraPage();
+ if(page===3)html='<section class="card panel"><h2>最近操作</h2>'+(model.logs.map(e=>'<div class="detail">'+esc(e)+'</div>').join('')||'<p class="desc">暂无操作。</p>')+'</section>';
+ $('.page').innerHTML=html;if(page===0)lazyIcons(false);updateSelection();if(page===5)syncMotion();showMotion();
+ document.querySelectorAll('.page .row').forEach((el,i)=>el.title=model.games[i].name+' · '+model.games[i].dir);
+ document.querySelectorAll('.page .row').forEach((el,i)=>el.oncontextmenu=ev=>{
+  ev.preventDefault();
+  popup(esc(model.games[i].name),'<p>'+esc(model.games[i].dir)+'</p>',btn('游戏目录',"command('context',{index:"+i+",folder:'game'})")+(model.games[i].installed?btn('备份目录',"command('context',{index:"+i+",folder:'backup'})"):''))
+ });
+ $('footer').innerHTML=icon('shield')+esc(model.logs[0]||'游戏组件与客户端独立管理 · 卸载控制台会保留个人数据。');
+}
+pages.forEach((p,i)=>$('#nav').insertAdjacentHTML('beforeend','<button class="nav-item" onclick="go('+i+')"><span>'+['游戏库','资源','备份','日志','帮助','设置'][i]+'</span></button>'));
+frame();
+ D.addEventListener('cancel',e=>{if(waiting)e.preventDefault()});
+chrome.webview.addEventListener('message',e=>{
+ const state=e.data;
+ if(state.cloud){cloud(state);return}
+ if(state.iconBatch){
+  const attr=state.candidates?'candidate':'game';
+  state.iconBatch.forEach(x=>{
+   const el=document.querySelector('[data-'+attr+'="'+x.id+'"]');
+   if(!el||!el.dataset.cacheKey)return;
+   const key=el.dataset.cacheKey;
+   if(key!==x.exe)return;
+   iconCache.set(key,x.image);
+   if(x.image)el.innerHTML='<img alt="" src="'+x.image+'">'
+  });return
+ }
+ if(state.maximized!=null){
+  document.documentElement.classList.toggle('win-max',state.maximized);document.body.classList.toggle('maximized',state.maximized);
+  const b=document.querySelectorAll('.windows button')[1];b.innerHTML=icon(state.maximized?'restore':'max');b.title=state.maximized?'向下还原':'最大化';b.setAttribute('aria-label',b.title);return
+ }
+ if(state.sweep){
+  const s=state.sweep;
+  if(D.open){if(state.batch){let b=D.querySelector('.found');if(!b){b=document.createElement('div');b.className='found note';D.appendChild(b)}b.textContent=state.batch.join('　')}
+  D.querySelector('h2').textContent='扫描中 · 发现 '+s.found+' 项';
+  let info=D.querySelector('p');if(!info){info=document.createElement('p');D.appendChild(info)}
+  info.textContent='已扫描 '+s.dirs+' 个目录，跳过 '+s.skipped+' 个不可读目录。 '+s.path}
+  return
+ }
+ if(state.preview){waiting=false;manifest(state.preview);return}
+ if(state.stage){if(D.open)D.querySelector('h2').textContent=state.stage;return}
+ if(state.busy){
+  waiting=true; D.innerHTML='<h2>正在处理，请稍候</h2><progress id="wait" max="100"></progress><div id="progressText" aria-live="polite"></div>'+(state.canCancel?btn('取消',"send('cancel')"):'');if(!D.open)D.showModal();
+ }else if(state.progress!=null){downloadProgress(state)}
+ else{waiting=false;D.close();model=state;pack=model.games[model.selected]?.pack??pack;if(!loaded){loaded=true;page=state.initial||0;theme(state.theme)}render();if(scanPending){scanPending=false;scanResults()}
+ else if(state.notice==='update')updatePrompt();
+ else if(state.notice==='current')popup('已是最新版本','<p>当前使用 OP工作台 '+esc(model.version)+'。</p>');
+ else notifyUpdate()}
+});
+theme(0);send('ready')
+</script></body></html>

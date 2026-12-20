@@ -1,0 +1,14 @@
+bin/
+obj/
+release/
+*.user
+*.pfx
+*.pem
+*.key
+.env*
+令牌*
+*.zip
+*.msi
+*.wixpdb
+*.dpapi
+app/orbit-*.png

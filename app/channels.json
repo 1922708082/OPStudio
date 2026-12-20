@@ -1,0 +1,8 @@
+{
+  "publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBwc0eOMjFodmw+Z2fYVdIFVTZYb7\nml/auCMd1Ym91Re+HCWuEHXM/a+n6FYAIsnWeksf4qbeNEL/EDLKHujwJg==\n-----END PUBLIC KEY-----",
+  "feeds": {
+    "GitHub": "https://raw.githubusercontent.com/1922708082/OPStudio/main/stable.json",
+    "Gitee": "https://gitee.com/muya0/OPStudio/raw/main/stable.json",
+    "GitCode": "https://api.gitcode.com/api/v5/repos/m0_60328862/OPStudio/contents/stable.json?ref=main"
+  }
+}

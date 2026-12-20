@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../app/Engine.cs;../app/Delivery.cs;../app/Features.cs;../app/Legacy.cs;../app/Commands.cs;../app/Scanner.cs"/></ItemGroup>
+
+  <ItemGroup><FrameworkReference Include="Microsoft.AspNetCore.App"/></ItemGroup>
+</Project>
